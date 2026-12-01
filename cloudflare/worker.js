@@ -11,7 +11,7 @@ function cleanName(s){return(s||"fichier").replace(/[\\/\\0\\r\\n]/g,"_").replac
 export default{async fetch(req,env){const u=new URL(req.url),c=cors(req.headers.get("Origin"),env);if(!c.ok)return out({ok:false,error:"Origin not allowed"},403,c.h);if(req.method==="OPTIONS")return new Response(null,{status:204,headers:c.h});
 if(req.method==="GET"&&["/health","/api/health"].includes(u.pathname))return out({ok:true,service:"DADA WORLD",storage:!!env.FILES_BUCKET},200,c.h);
 if(req.method==="GET"&&u.pathname==="/api/me"){const a=await identity(req,env);return a?out({ok:true,user:{id:a.user.id,email:a.user.email||null}},200,c.h):out({ok:false,error:"Authentication required"},401,c.h)}
-if(!["/api/files","/api/files/quota"].includes(u.pathname)&&!u.pathname.startsWith("/api/files/"))return out({ok:false,error:"Route not found"},404,c.h);
+if(!["/api/files","/api/files/quota","/api/conversations"].includes(u.pathname)&&!u.pathname.startsWith("/api/files/")&&!u.pathname.startsWith("/api/conversations/"))return out({ok:false,error:"Route not found"},404,c.h);
 if(!env.FILES_BUCKET||!env.SUPABASE_PUBLISHABLE_KEY)return out({ok:false,error:"File storage not configured"},503,c.h);
 const a=await identity(req,env);if(!a)return out({ok:false,error:"Authentication required"},401,c.h);const uid=a.user.id,token=a.token;
 if(u.pathname==="/api/conversations"&&req.method==="GET"){
