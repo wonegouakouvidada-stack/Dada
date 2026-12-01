@@ -43,7 +43,7 @@ function App() {
     try{
       const configuredApi=import.meta.env.VITE_API_URL;
       if(!configuredApi) throw new Error(lang==='fr'?'L’adresse de l’API n’est pas configurée.':'The API address is not configured.');
-      const api=configuredApi.replace(new RegExp('/+;
+      const api = configuredApi.replace(/\/+$/, '');
       const res=await fetch(`${api}/api/ai/chat`,{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json','Authorization':`Bearer ${session.access_token}`},body:JSON.stringify({message:text,language:lang})});
       const data=await res.json().catch(()=>({}));
       if(!res.ok)throw new Error(data.detail||data.error||t.error);
