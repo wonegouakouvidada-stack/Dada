@@ -52,7 +52,7 @@ async function pdfText(file) {
     const content = await page.getTextContent();
     pages.push(content.items.map(x => x.str || '').join(' '));
   }
-  return pages.join('\\n\\n');
+  return pages.join('\n\n');
 }
 
 function pageIndexes(spec, total) {
@@ -115,7 +115,7 @@ export default function DadaAI({ session, lang = 'fr' }) {
       if (pdfs.length !== 1) throw new Error(t.needFile + ' (un seul PDF)');
       const text = await pdfText(pdfs[0]);
       if (!text.trim()) throw new Error(lang === 'fr' ? 'Ce PDF ne contient pas de texte sélectionnable. Il faut un OCR pour les documents scannés.' : 'This PDF has no selectable text. Scanned documents need OCR.');
-      const doc = new Document({ sections: [{ children: text.split(/\\n+/).filter(Boolean).map(line => new Paragraph(line)) }] });
+      const doc = new Document({ sections: [{ children: text.split(/\n+/).filter(Boolean).map(line => new Paragraph(line)) }] });
       save(await Packer.toBlob(doc), stem(pdfs[0].name) + '.docx');
       return lang === 'fr' ? 'J’ai converti le texte du PDF en document Word. La mise en page complexe et les images peuvent nécessiter des ajustements.' : 'I converted the PDF text into a Word document. Complex layouts and images may need adjustments.';
     }
