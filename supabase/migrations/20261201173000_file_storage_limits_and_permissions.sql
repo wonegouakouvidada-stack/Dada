@@ -1,0 +1,4 @@
+grant select, insert, update, delete on public.user_files to authenticated;
+create index if not exists user_files_user_created_idx on public.user_files(user_id, created_at desc);
+update public.plans set features = jsonb_build_object('storage_bytes',104857600,'max_file_bytes',10485760,'allowed_formats',jsonb_build_array('zip','pdf','doc','docx','jpg','jpeg','png','webp')) where code='free';
+update public.plans set features = jsonb_build_object('storage_bytes',10737418240,'max_file_bytes',104857600,'allowed_formats',jsonb_build_array('zip','pdf','doc','docx','jpg','jpeg','png','webp')) where code in ('premium_monthly','premium_yearly');
