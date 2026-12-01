@@ -14,6 +14,45 @@ if(req.method==="GET"&&u.pathname==="/api/me"){const a=await identity(req,env);r
 if(!["/api/files","/api/files/quota"].includes(u.pathname)&&!u.pathname.startsWith("/api/files/"))return out({ok:false,error:"Route not found"},404,c.h);
 if(!env.FILES_BUCKET||!env.SUPABASE_PUBLISHABLE_KEY)return out({ok:false,error:"File storage not configured"},503,c.h);
 const a=await identity(req,env);if(!a)return out({ok:false,error:"Authentication required"},401,c.h);const uid=a.user.id,token=a.token;
+if(u.pathname==="/api/conversations"&&req.method==="GET"){
+ const r=await db(env,token,"ai_conversation_objects?select=id,title,language,message_count,size_bytes,created_at,updated_at&order=updated_at.desc&limit=100");
+ return r.ok?out({ok:true,conversations:await r.json()},200,c.h):out({ok:false,error:"Conversation list failed"},502,c.h);
+}
+const chatMatch=u.pathname.match(/^\/api\/conversations\/([0-9a-f-]{36})$/i);
+if(chatMatch){
+ const id=chatMatch[1];
+ if(req.method==="POST"){
+  let payload;try{payload=await req.json()}catch{return out({ok:false,error:"Invalid JSON"},400,c.h)}
+  if(!Array.isArray(payload.messages)||payload.messages.length>1000)return out({ok:false,error:"Invalid conversation"},400,c.h);
+  const messages=payload.messages.map(m=>({role:["user","assistant"].includes(m?.role)?m.role:"assistant",text:String(m?.text||"").slice(0,20000),files:Array.isArray(m?.files)?m.files.map(x=>String(x).slice(0,255)).slice(0,20):[]}));
+  const document={id,messages,language:payload.language==="en"?"en":"fr",updatedAt:new Date().toISOString()};
+  const body=JSON.stringify(document);
+  if(body.length>2*1024*1024)return out({ok:false,error:"Conversation too large"},413,c.h);
+  const title=(messages.find(m=>m.role==="user")?.text||"Nouvelle conversation").slice(0,160);
+  const key=uid+"/conversations/"+id+".json";
+  try{
+   await env.FILES_BUCKET.put(key,body,{httpMetadata:{contentType:"application/json"},customMetadata:{owner:uid,type:"conversation"}});
+   const r=await db(env,token,"ai_conversation_objects?on_conflict=id",{method:"POST",headers:{Prefer:"resolution=merge-duplicates,return=minimal"},body:JSON.stringify({id,user_id:uid,object_key:key,title,language:document.language,message_count:messages.length,size_bytes:new TextEncoder().encode(body).byteLength,updated_at:document.updatedAt})});
+   if(!r.ok){await env.FILES_BUCKET.delete(key);return out({ok:false,error:"Conversation index save failed"},502,c.h)}
+   return out({ok:true,id,message_count:messages.length},200,c.h);
+  }catch{return out({ok:false,error:"Conversation save failed"},502,c.h)}
+ }
+ const r=await db(env,token,"ai_conversation_objects?select=id,object_key,title,language,message_count,created_at,updated_at&id=eq."+id+"&limit=1");
+ if(!r.ok)return out({ok:false,error:"Conversation lookup failed"},502,c.h);
+ const rows=await r.json(),record=rows[0];
+ if(!record)return out({ok:false,error:"Conversation not found"},404,c.h);
+ if(req.method==="GET"){
+  const object=await env.FILES_BUCKET.get(record.object_key);
+  if(!object)return out({ok:false,error:"Conversation content missing"},404,c.h);
+  return new Response(object.body,{headers:{...c.h,"content-type":"application/json; charset=utf-8","cache-control":"private, no-store"}});
+ }
+ if(req.method==="DELETE"){
+  await env.FILES_BUCKET.delete(record.object_key);
+  const d=await db(env,token,"ai_conversation_objects?id=eq."+id,{method:"DELETE"});
+  return d.ok?out({ok:true,deleted:id},200,c.h):out({ok:false,error:"Conversation delete failed"},502,c.h);
+ }
+ return out({ok:false,error:"Method not allowed"},405,c.h);
+}
 if(req.method==="GET"&&u.pathname==="/api/files"){const r=await db(env,token,"user_files?select=id,original_name,extension,content_type,size_bytes,status,created_at,uploaded_at&status=eq.ready&order=created_at.desc");return r.ok?out({ok:true,files:await r.json()},200,c.h):out({ok:false,error:"List failed"},502,c.h)}
 if(req.method==="GET"&&u.pathname==="/api/files/quota"){try{const t=await tier(env,token,uid),n=await used(env,token,uid);return out({ok:true,plan:t.name,used_bytes:n,quota_bytes:t.quota,max_file_bytes:t.file,remaining_bytes:Math.max(0,t.quota-n)},200,c.h)}catch(e){return out({ok:false,error:e.message},502,c.h)}}
 if(req.method==="POST"&&u.pathname==="/api/files"){const name=cleanName(req.headers.get("x-file-name")),ext=name.toLowerCase().split(".").pop(),ct=(req.headers.get("content-type")||"").split(";")[0].trim().toLowerCase();let bodyBytes;try{bodyBytes=await req.arrayBuffer()}catch{return out({ok:false,error:"Lecture du fichier impossible"},400,c.h)}const size=Number(req.headers.get("content-length"))||bodyBytes.byteLength;if(!TYPES[ext]||!TYPES[ext].includes(ct))return out({ok:false,error:"Format non accepté. Formats : ZIP, PDF, DOC, DOCX, JPG, PNG, WebP."},415,c.h);if(!Number.isSafeInteger(size)||size<=0||size>PREMIUM_FILE)return out({ok:false,error:"Taille de fichier invalide ou supérieure à 100 Mo"},413,c.h);let t,n;try{t=await tier(env,token,uid);n=await used(env,token,uid)}catch(e){return out({ok:false,error:e.message},502,c.h)}if(size>t.file)return out({ok:false,error:"Limite par fichier dépassée pour l'offre "+t.name},413,c.h);if(n+size>t.quota)return out({ok:false,error:"Quota atteint. Passez à Premium pour augmenter votre espace."},413,c.h);const key=uid+"/"+crypto.randomUUID()+"."+ext;try{await env.FILES_BUCKET.put(key,bodyBytes,{httpMetadata:{contentType:ct},customMetadata:{owner:uid,originalName:name}});const ins=await db(env,token,"user_files",{method:"POST",headers:{Prefer:"return=representation"},body:JSON.stringify({user_id:uid,original_name:name,extension:ext,content_type:ct,size_bytes:size,object_key:key,status:"ready",uploaded_at:new Date().toISOString()})});if(!ins.ok){await env.FILES_BUCKET.delete(key);return out({ok:false,error:"Enregistrement des métadonnées impossible"},502,c.h)}const rows=await ins.json();return out({ok:true,file:rows[0],used_bytes:n+size,quota_bytes:t.quota},201,c.h)}catch(e){try{await env.FILES_BUCKET.delete(key)}catch{}return out({ok:false,error:"Échec de l'envoi"},502,c.h)}}
