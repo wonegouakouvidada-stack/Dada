@@ -36,3 +36,26 @@ Le Worker est dans `cloudflare/worker.js`. Configurer `FRONTEND_ORIGIN` avec l'o
 
 ## Variables et sécurité
 Copier `.env.example` vers `.env` en local et compléter les valeurs. Ne jamais committer `.env`, mots de passe, jetons ou clés privées. Si une clé a déjà été publiée dans l'historique Git, la révoquer et la renouveler.
+
+
+## Private file storage
+
+- Frontend: Cloudflare Pages project `dada-world` (build: `npm run build`, output: `dist`).
+- API: Cloudflare Worker `dada-world-api`.
+- Private object storage: Cloudflare R2 bucket `dada-world-files`; public `r2.dev` access remains disabled.
+- File metadata: Supabase `public.user_files`, protected by row-level security and owner-only policies.
+- Supported formats: ZIP, PDF, DOC, DOCX, JPG, JPEG, PNG, WebP.
+- Free plan: 100 MiB total storage, 10 MiB maximum per file.
+- Premium plans: 10 GiB total storage, 100 MiB maximum per file. Premium subscription activation remains dependent on payment integration.
+
+### File API
+
+All routes except health checks require a Supabase user access token in `Authorization: Bearer <token>`.
+
+- `GET /api/files` — list the signed-in user's files.
+- `GET /api/files/quota` — current storage quota.
+- `POST /api/files` — upload raw file bytes; send `Content-Type` and `X-File-Name` headers.
+- `GET /api/files/:id` — download an owned file.
+- `DELETE /api/files/:id` — delete an owned file.
+
+The Worker validates the Supabase user, relies on Supabase RLS for metadata access, and keeps the R2 bucket private. Never put Supabase secret/service-role keys in frontend variables.
