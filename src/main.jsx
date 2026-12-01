@@ -4,7 +4,8 @@ import { supabase } from './supabase';
 import FileManager from './FileManager';
 import DadaAI from './DadaAI';
 import SubscriptionPanel from './SubscriptionPanel';
-import AdminPanel from './AdminPanel';\nimport ActivityHistory from './ActivityHistory';
+import AdminPanel from './AdminPanel';
+import ActivityHistory from './ActivityHistory';
 import './style.css';
 import './agent.css';
 
