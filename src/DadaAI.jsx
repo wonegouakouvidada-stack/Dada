@@ -82,6 +82,27 @@ async function expandArchives(input, depth = 0) {
   return output;
 }
 
+
+async function loadImage(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    await new Promise((resolve, reject) => { img.onload = resolve; img.onerror = reject; img.src = url; });
+    return img;
+  } finally {
+    // The image keeps its decoded pixels after the temporary URL is released.
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+}
+function canvasBlob(canvas, type, quality) {
+  return new Promise((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('Impossible de créer le fichier image.')), type, quality));
+}
+function imageMime(format) {
+  if (format === 'png') return 'image/png';
+  if (format === 'webp') return 'image/webp';
+  return 'image/jpeg';
+}
+
 function pageIndexes(spec, total) {
   const out = new Set();
   for (const part of spec.split(',')) {
@@ -107,7 +128,6 @@ export default function DadaAI({ session, lang = 'fr' }) {
   async function processFiles(instruction, attached) {
     const lower = instruction.toLowerCase();
     const pdfs = attached.filter(f => f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf'));
-    const wordFiles = attached.filter(f => /\.docx?$/i.test(f.name));
     const images = attached.filter(f => f.type.startsWith('image/') || /\.(png|jpe?g|webp)$/i.test(f.name));
     const wantsMerge = matches(lower, [/fusion/, /combine/, /merge/, /rassembler/]);
     const wantsSplit = matches(lower, [/extraire/, /séparer/, /separer/, /split/, /pages?\s*\d/]);
@@ -154,19 +174,72 @@ export default function DadaAI({ session, lang = 'fr' }) {
       save(new Blob([optimized], { type: 'application/pdf' }), stem(pdfs[0].name) + '-optimise.pdf');
       return lang === 'fr' ? 'J’ai réenregistré le PDF avec une optimisation structurelle. Attention : cela ne garantit pas une forte réduction de taille, car les images intégrées ne sont pas recompressées.' : 'I re-saved the PDF with structural optimization. Note: this does not guarantee a large size reduction because embedded images are not recompressed.';
     }
-    if (wantsImage) {
-      if (images.length !== 1) throw new Error(t.needFile + ' (une seule image)');
-      const file = images[0], url = URL.createObjectURL(file), img = new Image();
-      await new Promise((resolve, reject) => { img.onload = resolve; img.onerror = reject; img.src = url; });
-      const canvas = document.createElement('canvas');
-      const scale = Math.min(1, 1800 / Math.max(img.naturalWidth, img.naturalHeight));
-      canvas.width = Math.round(img.naturalWidth * scale); canvas.height = Math.round(img.naturalHeight * scale);
-      canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-      URL.revokeObjectURL(url);
-      const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.78));
-      if (!blob) throw new Error(t.failed);
-      save(blob, stem(file.name) + '-optimisee.jpg');
-      return lang === 'fr' ? 'J’ai réduit les dimensions si nécessaire et optimisé l’image en JPEG.' : 'I resized the image if needed and optimized it as JPEG.';
+    const wantsImageToPdf = images.length > 0 && matches(lower, [/image.*pdf/, /images?.*pdf/, /photo.*pdf/, /jpg.*pdf/, /png.*pdf/, /convert.*pdf/, /en pdf/]);
+    const wantsPdfToImage = pdfs.length > 0 && matches(lower, [/pdf.*image/, /pdf.*jpg/, /pdf.*png/, /convert.*jpg/, /convert.*png/, /extraire.*image/]);
+    if (wantsImageToPdf) {
+      const out = await PDFDocument.create();
+      for (const file of images) {
+        const img = await loadImage(file);
+        const canvas = document.createElement('canvas');
+        canvas.width = img.naturalWidth; canvas.height = img.naturalHeight;
+        canvas.getContext('2d').drawImage(img, 0, 0);
+        const png = await canvasBlob(canvas, 'image/png');
+        const bytes = new Uint8Array(await png.arrayBuffer());
+        const embedded = await out.embedPng(bytes);
+        const page = out.addPage([embedded.width, embedded.height]);
+        page.drawImage(embedded, { x: 0, y: 0, width: embedded.width, height: embedded.height });
+      }
+      save(new Blob([await out.save()], { type: 'application/pdf' }), 'dada-images.pdf');
+      return lang === 'fr' ? 'J’ai converti les images sélectionnées en un seul PDF.' : 'I converted the selected images into one PDF.';
+    }
+    if (wantsPdfToImage) {
+      if (pdfs.length !== 1) throw new Error(t.needFile + ' (un seul PDF à la fois)');
+      const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(await pdfs[0].arrayBuffer()) }).promise;
+      for (let n = 1; n <= pdf.numPages; n++) {
+        const page = await pdf.getPage(n);
+        const viewport = page.getViewport({ scale: 1.7 });
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.ceil(viewport.width); canvas.height = Math.ceil(viewport.height);
+        await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+        const blob = await canvasBlob(canvas, 'image/jpeg', 0.9);
+        save(blob, stem(pdfs[0].name) + '-page-' + n + '.jpg');
+      }
+      return lang === 'fr' ? 'J’ai converti chaque page du PDF en image JPG.' : 'I converted each PDF page into a JPG image.';
+    }
+    if (images.length && matches(lower, [/compresser/, /compress/, /rédui/, /redui/, /taille/, /resize/, /redimension/, /convertir/, /convert/, /format/, /pivoter/, /rotation/, /tourner/, /recadrer/, /crop/])) {
+      const formatMatch = lower.match(/\b(webp|png|jpe?g|jpg)\b/);
+      const format = formatMatch ? (formatMatch[1].startsWith('jp') ? 'jpg' : formatMatch[1]) : (matches(lower, [/png/]) ? 'png' : matches(lower, [/webp/]) ? 'webp' : 'jpg');
+      const dimensionMatch = lower.match(/(\d{2,4})\s*[x×]\s*(\d{2,4})/);
+      const qualityMatch = lower.match(/(\d{1,3})\s*%/);
+      const quality = Math.min(1, Math.max(0.2, qualityMatch ? Number(qualityMatch[1]) / 100 : 0.78));
+      const rotationMatch = lower.match(/(?:rotation|tourner|pivoter)\s*(?:de)?\s*(90|180|270)/);
+      const rotation = rotationMatch ? Number(rotationMatch[1]) : (matches(lower, [/gauche/, /left/]) ? 270 : 0);
+      for (const file of images) {
+        const img = await loadImage(file);
+        let width = img.naturalWidth, height = img.naturalHeight;
+        if (dimensionMatch) {
+          const targetW = Number(dimensionMatch[1]), targetH = Number(dimensionMatch[2]);
+          const scale = Math.min(targetW / width, targetH / height);
+          width = Math.max(1, Math.round(width * scale)); height = Math.max(1, Math.round(height * scale));
+        } else if (matches(lower, [/redimension/, /resize/, /rédui/, /redui/, /compress/, /compresser/])) {
+          const maxSide = 1800;
+          const scale = Math.min(1, maxSide / Math.max(width, height));
+          width = Math.round(width * scale); height = Math.round(height * scale);
+        }
+        const swap = rotation === 90 || rotation === 270;
+        const canvas = document.createElement('canvas');
+        canvas.width = swap ? height : width; canvas.height = swap ? width : height;
+        const ctx = canvas.getContext('2d');
+        if (rotation) {
+          ctx.translate(canvas.width / 2, canvas.height / 2);
+          ctx.rotate(rotation * Math.PI / 180);
+          ctx.drawImage(img, -width / 2, -height / 2, width, height);
+        } else ctx.drawImage(img, 0, 0, width, height);
+        const blob = await canvasBlob(canvas, imageMime(format), format === 'png' ? undefined : quality);
+        save(blob, stem(file.name) + '-modifiee.' + (format === 'jpg' ? 'jpg' : format));
+      }
+      const detail = dimensionMatch ? dimensionMatch[1] + '×' + dimensionMatch[2] : (matches(lower, [/compress/, /compresser/]) ? 'compression' : 'modification');
+      return lang === 'fr' ? 'J’ai traité ' + images.length + ' image(s) : ' + detail + ', format ' + format.toUpperCase() + (rotation ? ', rotation ' + rotation + '°' : '') + '. Les fichiers sont téléchargés.' : 'Processed ' + images.length + ' image(s): ' + detail + ', ' + format.toUpperCase() + ' format' + (rotation ? ', rotated ' + rotation + '°' : '') + '. Files downloaded.';
     }
     if (wantsSummary && attached.length) {
       const parts = [];
