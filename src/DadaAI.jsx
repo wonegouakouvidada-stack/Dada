@@ -21,7 +21,7 @@ const words = {
     failed: 'Le traitement a échoué. Vérifiez le fichier et réessayez.',
     file: 'Fichier joint', remove: 'Retirer', saved: 'Document Word créé.',
     noAi: 'Le service de réponse intelligente n’est pas encore configuré. Les opérations sur fichiers disponibles restent utilisables.',
-    actions: ['Convertir un PDF en Word','Fusionner des PDF','Extraire des pages d’un PDF','Compresser un PDF','Compresser une image','Résumer un document','Corriger un texte']
+    actions: ['Convertir un PDF en Word','Fusionner des PDF','Extraire des pages d’un PDF','Compresser un PDF','Compresser une image','Convertir des images en PDF','Convertir un PDF en JPG','Redimensionner une image','Pivoter une image','Résumer un document','Corriger un texte']
   },
   en: {
     title: 'Dada AI gets the work done',
@@ -36,7 +36,7 @@ const words = {
     failed: 'Processing failed. Check the file and try again.',
     file: 'Attached file', remove: 'Remove', saved: 'Word document created.',
     noAi: 'The intelligent response service is not configured yet. Available file operations can still be used.',
-    actions: ['Convert PDF to Word','Merge PDFs','Extract PDF pages','Compress a PDF','Compress an image','Summarize a document','Proofread text']
+    actions: ['Convert PDF to Word','Merge PDFs','Extract PDF pages','Compress a PDF','Compress an image','Convert images to PDF','Convert PDF to JPG','Resize an image','Rotate an image','Summarize a document','Proofread text']
   }
 };
 
@@ -132,7 +132,6 @@ export default function DadaAI({ session, lang = 'fr' }) {
     const wantsMerge = matches(lower, [/fusion/, /combine/, /merge/, /rassembler/]);
     const wantsSplit = matches(lower, [/extraire/, /séparer/, /separer/, /split/, /pages?\s*\d/]);
     const wantsWord = matches(lower, [/word/, /docx/, /convert/]) && pdfs.length > 0;
-    const wantsImage = matches(lower, [/compress/, /rédui/, /redui/, /taille/, /resize/]) && images.length > 0;
     const wantsPdfOptimize = matches(lower, [/compress/, /optimis/, /allég/, /alleg/]) && pdfs.length > 0;
     const wantsSummary = matches(lower, [/résum/, /resum/, /summary/, /synthèse/, /synthese/, /corrig/, /reformul/, /tradui/, /translate/]);
 
@@ -219,6 +218,20 @@ export default function DadaAI({ session, lang = 'fr' }) {
         let width = img.naturalWidth, height = img.naturalHeight;
         if (dimensionMatch) {
           const targetW = Number(dimensionMatch[1]), targetH = Number(dimensionMatch[2]);
+          if (matches(lower, [/recadrer/, /crop/])) {
+            const targetRatio = targetW / targetH, sourceRatio = width / height;
+            let cropW = width, cropH = height;
+            if (sourceRatio > targetRatio) cropW = Math.round(height * targetRatio);
+            else cropH = Math.round(width / targetRatio);
+            const sx = Math.round((width - cropW) / 2), sy = Math.round((height - cropH) / 2);
+            const cropCanvas = document.createElement('canvas');
+            cropCanvas.width = targetW; cropCanvas.height = targetH;
+            cropCanvas.getContext('2d').drawImage(img, sx, sy, cropW, cropH, 0, 0, targetW, targetH);
+            width = targetW; height = targetH;
+            const blob = await canvasBlob(cropCanvas, imageMime(format), format === 'png' ? undefined : quality);
+            save(blob, stem(file.name) + '-recadree.' + (format === 'jpg' ? 'jpg' : format));
+            continue;
+          }
           const scale = Math.min(targetW / width, targetH / height);
           width = Math.max(1, Math.round(width * scale)); height = Math.max(1, Math.round(height * scale));
         } else if (matches(lower, [/redimension/, /resize/, /rédui/, /redui/, /compress/, /compresser/])) {
