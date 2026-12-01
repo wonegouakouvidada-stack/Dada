@@ -1,0 +1,16 @@
+{
+  "id": "/",
+  "name": "DADA WORLD",
+  "short_name": "DADA WORLD",
+  "description": "Votre univers numérique intelligent",
+  "lang": "fr",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#16052f",
+  "theme_color": "#281052",
+  "icons": [
+    { "src": "/dada-world-icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
