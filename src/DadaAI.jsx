@@ -4,7 +4,7 @@ import * as pdfjsLib from 'pdfjs-dist';
 import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import mammoth from 'mammoth';
 import JSZip from 'jszip';
-import { Document, Packer, Paragraph } from 'docx';
+import { Document, Packer, Paragraph } from 'docx';\nimport { logActivity } from './ActivityHistory';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
@@ -305,7 +305,7 @@ export default function DadaAI({ session, lang = 'fr' }) {
     setPrompt(''); setError(''); setLastResult(''); setBusy(true);
     let attached = [...files];
     setFiles([]);
-    setMessages(prev => [...prev, { role: 'user', text, files: attached.map(f => f.name) }]);
+    setMessages(prev => [...prev, { role: 'user', text, files: attached.map(f => f.name) }]);\n    await logActivity(session?.user?.id, 'ai_request', text || (lang === 'fr' ? 'Traitement de fichiers' : 'File processing'), attached.length ? attached.length + ' fichier(s)' : '');
     try {
       attached = await expandArchives(attached);
       let reply = await processFiles(text, attached);
