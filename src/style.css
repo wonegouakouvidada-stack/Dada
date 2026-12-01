@@ -9,7 +9,7 @@
 
 /* DADA WORLD brand logo */
 .brand{gap:10px}
-.brand-logo{width:42px;height:42px;object-fit:contain;display:block}
+.brand-logo{width:66px;height:66px;object-fit:contain;display:block;mix-blend-mode:multiply}
 .brand span{display:inline-flex;align-items:center;gap:5px}
-.auth-logo{display:block;width:92px;height:92px;object-fit:contain;margin:0 auto 22px}
-@media(max-width:600px){.brand-logo{width:36px;height:36px}.auth-logo{width:82px;height:82px}}
+.auth-logo{display:block;width:150px;height:150px;object-fit:contain;margin:0 auto 22px;mix-blend-mode:multiply}
+@media(max-width:600px){.brand-logo{width:58px;height:58px}.auth-logo{width:132px;height:132px}}
