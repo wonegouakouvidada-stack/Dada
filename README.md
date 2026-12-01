@@ -1,28 +1,28 @@
-# DADA WORLD — infrastructure starter
+# DADA WORLD — React + Python
 
-This package documents the foundation already created in the connected services.
+Cette base comprend une interface React/Vite, l'inscription et la connexion Supabase Auth, une API Python/FastAPI et Dada AI côté serveur.
+
+## Frontend
+1. Crée un fichier `.env` à la racine en copiant `.env.example`.
+2. Renseigne `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` et `VITE_API_URL`.
+3. Exécute `npm install`, puis `npm run dev`.
+
+## Backend Python
+À la racine du dépôt :
+```bash
+python -m venv .venv
+# Linux/macOS/Android : source .venv/bin/activate
+# Windows : .venv\\Scripts\\activate
+pip install -r requirements.txt
+uvicorn src.main:app --reload --host 0.0.0.0 --port 8000
+```
+Vérifie ensuite `/health` sur le serveur Python.
 
 ## Supabase
-- Project ref: `rwpveonpnsalhbykzucn`
-- Tables created: `profiles`, `plans`, `subscriptions`, `payments`, `usage_events`, `ai_conversations`, `ai_messages`
-- RLS enabled on every public table.
-- Migration: `supabase/migrations/20261201130000_dada_world_core.sql`
-- Project URL: `https://rwpveonpnsalhbykzucn.supabase.co`
-- Use a Supabase **publishable** key in the browser. Never put a service-role/secret key in frontend code.
+Dans Authentication > Providers > Email, active Email. Utilise uniquement la clé publishable dans le navigateur. Ne mets jamais une clé service_role/secret dans React.
 
-## Cloudflare
-- Worker: `dada-world-api`
-- Worker URL: `https://dada-world-api.dada-world.workers.dev`
-- Health endpoint: `/health`
-- Worker source: `cloudflare/worker.js`
-
-## Important unfinished integrations
-This is the infrastructure foundation, not the completed SaaS:
-1. Connect the web frontend to Supabase Auth and the publishable key.
-2. Implement Dada AI with a selected model/provider and server-side secret.
-3. Implement payment provider checkout and verified webhooks before enabling premium plans.
-4. Configure real prices, supported currencies, usage limits, legal pages, and production monitoring.
-5. Add a custom domain if desired.
-
-Premium plan rows are intentionally inactive and have no price until prices/currencies are confirmed.
-No payment API keys or AI provider secrets are included in this package.
+## Important
+- Le chat Dada AI nécessite une clé API Anthropic sur le serveur Python.
+- Les paiements, abonnements, quotas, stockage R2, commandes vocales et déploiement public ne sont pas activés dans cette base.
+- Ce code est un socle de démarrage, pas encore une version SaaS complète prête à vendre.
+- Si ton dépôt contient déjà un `.env` suivi par Git, retire-le du dépôt et renouvelle les secrets qu’il contenait.
