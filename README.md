@@ -15,7 +15,7 @@ Lancer localement :
 ```bash
 python -m venv .venv
 source .venv/bin/activate
-pip install -r requirements.txt
+pip install -r backend/requirements.txt
 uvicorn src.main:app --reload --host 0.0.0.0 --port 8000
 ```
 Le endpoint `/health` permet de vérifier le service.
