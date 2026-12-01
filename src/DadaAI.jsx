@@ -178,7 +178,7 @@ export default function DadaAI({ session, lang = 'fr' }) {
         else await logActivity(session.user.id,'file_upload',lang==='fr'?'Résultat archivé dans Mes fichiers':'Result saved to My files',name);
       } catch (error) { console.warn('Résultat téléchargé mais archivage R2 impossible:',error); }
     }
-    await saveResult(blob,name);
+    save(blob,name);
   }
   const [prompt, setPrompt] = useState('');
   const [files, setFiles] = useState([]);
