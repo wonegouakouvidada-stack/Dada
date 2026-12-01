@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { PDFDocument } from 'pdf-lib';
 import * as pdfjsLib from 'pdfjs-dist';
 import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
@@ -119,6 +119,35 @@ function pageIndexes(spec, total) {
 export default function DadaAI({ session, lang = 'fr' }) {
   const t = words[lang] || words.fr;
   const [messages, setMessages] = useState([]);
+  const [conversationId] = useState(() => crypto.randomUUID());
+  const conversationApi = (import.meta.env.VITE_FILES_API_URL || 'https://dada-world-api.dada-world.workers.dev').replace(/\\/+$/, '');
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      if (!session?.access_token) return;
+      try {
+        const list = await fetch(conversationApi + '/api/conversations', { headers: { Authorization: 'Bearer ' + session.access_token } });
+        const data = await list.json();
+        const latest = data.conversations?.[0];
+        if (!list.ok || !latest) return;
+        const response = await fetch(conversationApi + '/api/conversations/' + latest.id, { headers: { Authorization: 'Bearer ' + session.access_token } });
+        if (!response.ok) return;
+        const saved = await response.json();
+        if (active && Array.isArray(saved.messages)) setMessages(saved.messages);
+      } catch (error) { console.warn('Impossible de charger les conversations R2:', error); }
+    })();
+    return () => { active = false; };
+  }, [session?.access_token]);
+  async function persistConversation(nextMessages) {
+    if (!session?.access_token) return;
+    try {
+      const response = await fetch(conversationApi + '/api/conversations/' + conversationId, {
+        method: 'POST', headers: { Authorization: 'Bearer ' + session.access_token, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ language: lang, messages: nextMessages })
+      });
+      if (!response.ok) console.warn('La conversation n’a pas pu être archivée dans R2.');
+    } catch (error) { console.warn('Erreur d’archivage R2:', error); }
+  }
   const [prompt, setPrompt] = useState('');
   const [files, setFiles] = useState([]);
   const [busy, setBusy] = useState(false);
@@ -319,11 +348,15 @@ export default function DadaAI({ session, lang = 'fr' }) {
         }
         reply = await askAI(text || (lang === 'fr' ? 'Analyse ce fichier et explique son contenu.' : 'Analyze this file and explain its contents.'), docText);
       }
-      setMessages(prev => [...prev, { role: 'assistant', text: reply }]);
+      const completedMessages = [...currentMessages, { role: 'assistant', text: reply }];
+      setMessages(completedMessages);
+      await persistConversation(completedMessages);
       setLastResult(reply);
     } catch (err) {
       setError(err.message || t.failed);
-      setMessages(prev => [...prev, { role: 'assistant', text: err.message || t.failed }]);
+      const failedMessages = [...currentMessages, { role: 'assistant', text: err.message || t.failed }];
+      setMessages(failedMessages);
+      await persistConversation(failedMessages);
     } finally { setBusy(false); }
   }
 
