@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { PDFDocument } from 'pdf-lib';
 import * as pdfjsLib from 'pdfjs-dist';
+import mammoth from 'mammoth';
 import { Document, Packer, Paragraph } from 'docx';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = new URL('pdfjs-dist/build/pdf.worker.min.mjs', import.meta.url).toString();
@@ -80,6 +81,7 @@ export default function DadaAI({ session, lang = 'fr' }) {
   async function processFiles(instruction, attached) {
     const lower = instruction.toLowerCase();
     const pdfs = attached.filter(f => f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf'));
+    const wordFiles = attached.filter(f => /\\.docx?$/i.test(f.name));
     const images = attached.filter(f => f.type.startsWith('image/') || /\.(png|jpe?g|webp)$/i.test(f.name));
     const wantsMerge = matches(lower, [/fusion/, /combine/, /merge/, /rassembler/]);
     const wantsSplit = matches(lower, [/extraire/, /séparer/, /separer/, /split/, /pages?\s*\d/]);
@@ -144,7 +146,8 @@ export default function DadaAI({ session, lang = 'fr' }) {
       const file = attached[0];
       let content = '';
       if (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')) content = await pdfText(file);
-      else if (file.type.startsWith('text/')) content = await file.text();
+      else if (/\\.docx$/i.test(file.name)) { const result = await mammoth.extractRawText({ arrayBuffer: await file.arrayBuffer() }); content = result.value; }
+      else if (file.type.startsWith('text/') || /\\.txt$/i.test(file.name)) content = await file.text();
       else throw new Error(t.unsupported);
       return await askAI(instruction, content);
     }
@@ -207,7 +210,7 @@ export default function DadaAI({ session, lang = 'fr' }) {
     </div>
     {lastResult && <button className="agent-export" type="button" onClick={exportWord}>{t.download}</button>}
     <form className="chat-form agent-form" onSubmit={send}>
-      <input ref={picker} type="file" multiple accept=".pdf,.txt,.jpg,.jpeg,.png,.webp,application/pdf,text/plain,image/*" onChange={e=>setFiles(Array.from(e.target.files || []))} />
+      <input ref={picker} type="file" multiple accept=".pdf,.docx,.txt,.jpg,.jpeg,.png,.webp,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,image/*" onChange={e=>setFiles(Array.from(e.target.files || []))} />
       <button className="agent-attach" type="button" onClick={()=>picker.current?.click()}>{t.attach} +</button>
       <div className="agent-compose"><textarea value={prompt} onChange={e=>setPrompt(e.target.value)} placeholder={t.placeholder} rows={2}/><button className="send" disabled={busy || (!prompt.trim() && !files.length)}>{t.send} ↗</button></div>
     </form>
