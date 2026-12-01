@@ -2,6 +2,7 @@ import React, { useRef, useState } from 'react';
 import { PDFDocument } from 'pdf-lib';
 import * as pdfjsLib from 'pdfjs-dist';
 import mammoth from 'mammoth';
+import JSZip from 'jszip';
 import { Document, Packer, Paragraph } from 'docx';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = new URL('pdfjs-dist/build/pdf.worker.min.mjs', import.meta.url).toString();
@@ -12,7 +13,8 @@ const words = {
     sub: 'Déposez vos fichiers et dites simplement ce que vous voulez obtenir.',
     welcome: 'Bonjour ! Je suis Dada AI. Envoyez un document ou décrivez le travail à réaliser : je vais m’en occuper.',
     placeholder: 'Ex. : Convertis ce PDF en Word…',
-    attach: 'Joindre un fichier', send: 'Envoyer', busy: 'Dada AI travaille…',
+    attach: 'Joindre des fichiers', send: 'Envoyer', busy: 'Dada AI travaille…',
+    zipInfo: 'Archive ZIP extraite : ',
     download: 'Télécharger le résultat Word', ready: 'Votre fichier est prêt.',
     needFile: 'Joignez le fichier concerné pour que je puisse effectuer cette opération.',
     unsupported: 'Je ne peux pas encore traiter ce format directement. Essayez avec un PDF, JPG, PNG ou WebP.',
@@ -26,7 +28,8 @@ const words = {
     sub: 'Attach your files and simply tell me what you want.',
     welcome: 'Hello! I’m Dada AI. Attach a document or describe the task and I’ll take care of it.',
     placeholder: 'E.g. Convert this PDF to Word…',
-    attach: 'Attach a file', send: 'Send', busy: 'Dada AI is working…',
+    attach: 'Attach files', send: 'Send', busy: 'Dada AI is working…',
+    zipInfo: 'ZIP archive extracted: ',
     download: 'Download Word result', ready: 'Your file is ready.',
     needFile: 'Attach the file needed for this task.',
     unsupported: 'I cannot process this format directly yet. Try PDF, JPG, PNG or WebP.',
@@ -56,6 +59,29 @@ async function pdfText(file) {
   return pages.join('\n\n');
 }
 
+
+async function expandArchives(input, depth = 0) {
+  if (depth > 2) throw new Error('Les archives ZIP imbriquées sont trop profondes.');
+  const output = [];
+  for (const file of input) {
+    const isZip = file.name.toLowerCase().endsWith('.zip') || file.type === 'application/zip' || file.type === 'application/x-zip-compressed';
+    if (!isZip) { output.push(file); continue; }
+    if (file.size > 30 * 1024 * 1024) throw new Error('Une archive ZIP dépasse la limite de 30 Mo.');
+    const zip = await JSZip.loadAsync(await file.arrayBuffer());
+    let expanded = 0;
+    const entries = Object.values(zip.files).filter(entry => !entry.dir);
+    for (const entry of entries) {
+      const blob = await entry.async('blob');
+      expanded += blob.size;
+      if (expanded > 100 * 1024 * 1024) throw new Error('Le contenu décompressé dépasse la limite de 100 Mo.');
+      const name = entry.name.split('/').pop();
+      if (!name || name.startsWith('__MACOSX') || name.startsWith('.')) continue;
+      output.push(new File([blob], name, { type: blob.type || '' }));
+    }
+  }
+  return output;
+}
+
 function pageIndexes(spec, total) {
   const out = new Set();
   for (const part of spec.split(',')) {
@@ -81,7 +107,7 @@ export default function DadaAI({ session, lang = 'fr' }) {
   async function processFiles(instruction, attached) {
     const lower = instruction.toLowerCase();
     const pdfs = attached.filter(f => f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf'));
-    const wordFiles = attached.filter(f => /\\.docx?$/i.test(f.name));
+    const wordFiles = attached.filter(f => /\.docx?$/i.test(f.name));
     const images = attached.filter(f => f.type.startsWith('image/') || /\.(png|jpe?g|webp)$/i.test(f.name));
     const wantsMerge = matches(lower, [/fusion/, /combine/, /merge/, /rassembler/]);
     const wantsSplit = matches(lower, [/extraire/, /séparer/, /separer/, /split/, /pages?\s*\d/]);
@@ -146,7 +172,7 @@ export default function DadaAI({ session, lang = 'fr' }) {
       const file = attached[0];
       let content = '';
       if (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')) content = await pdfText(file);
-      else if (/\\.docx$/i.test(file.name)) { const result = await mammoth.extractRawText({ arrayBuffer: await file.arrayBuffer() }); content = result.value; }
+      else if (/\.docx$/i.test(file.name)) { const result = await mammoth.extractRawText({ arrayBuffer: await file.arrayBuffer() }); content = result.value; }
       else if (file.type.startsWith('text/') || /\\.txt$/i.test(file.name)) content = await file.text();
       else throw new Error(t.unsupported);
       return await askAI(instruction, content);
@@ -172,10 +198,11 @@ export default function DadaAI({ session, lang = 'fr' }) {
     const text = prompt.trim();
     if ((!text && !files.length) || busy) return;
     setPrompt(''); setError(''); setLastResult(''); setBusy(true);
-    const attached = [...files];
+    let attached = [...files];
     setFiles([]);
     setMessages(prev => [...prev, { role: 'user', text, files: attached.map(f => f.name) }]);
     try {
+      attached = await expandArchives(attached);
       let reply = await processFiles(text, attached);
       if (!reply) {
         const docText = attached.length && (attached[0].type === 'application/pdf' || attached[0].name.toLowerCase().endsWith('.pdf')) ? await pdfText(attached[0]) : '';
@@ -191,8 +218,7 @@ export default function DadaAI({ session, lang = 'fr' }) {
 
   async function exportWord() {
     if (!lastResult) return;
-    const doc = new Document({ sections: [{ children: lastResult.split('
-').map(line => new Paragraph(line)) }] });
+    const doc = new Document({ sections: [{ children: lastResult.split(/\n/).map(line => new Paragraph(line)) }] });
     save(await Packer.toBlob(doc), 'dada-ai-resultat.docx');
   }
 
@@ -210,7 +236,7 @@ export default function DadaAI({ session, lang = 'fr' }) {
     </div>
     {lastResult && <button className="agent-export" type="button" onClick={exportWord}>{t.download}</button>}
     <form className="chat-form agent-form" onSubmit={send}>
-      <input ref={picker} type="file" multiple accept=".pdf,.docx,.txt,.jpg,.jpeg,.png,.webp,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,image/*" onChange={e=>setFiles(Array.from(e.target.files || []))} />
+      <input ref={picker} type="file" multiple accept=".zip,.pdf,.doc,.docx,.txt,.rtf,.csv,.jpg,.jpeg,.png,.webp,.gif,.bmp,.tif,.tiff,application/zip,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/csv,image/*" onChange={e=>setFiles(Array.from(e.target.files || []))} />
       <button className="agent-attach" type="button" onClick={()=>picker.current?.click()}>{t.attach} +</button>
       <div className="agent-compose"><textarea value={prompt} onChange={e=>setPrompt(e.target.value)} placeholder={t.placeholder} rows={2}/><button className="send" disabled={busy || (!prompt.trim() && !files.length)}>{t.send} ↗</button></div>
     </form>
