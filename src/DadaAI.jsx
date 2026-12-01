@@ -120,7 +120,7 @@ function pageIndexes(spec, total) {
 export default function DadaAI({ session, lang = 'fr' }) {
   const t = words[lang] || words.fr;
   const [messages, setMessages] = useState([]);
-  const [conversationId] = useState(() => crypto.randomUUID());
+  const [conversationId, setConversationId] = useState(() => crypto.randomUUID());
   const conversationApi = (import.meta.env.VITE_FILES_API_URL || 'https://dada-world-api.dada-world.workers.dev').replace(/\\/+$/, '');
   useEffect(() => {
     let active = true;
@@ -134,7 +134,7 @@ export default function DadaAI({ session, lang = 'fr' }) {
         const response = await fetch(conversationApi + '/api/conversations/' + latest.id, { headers: { Authorization: 'Bearer ' + session.access_token } });
         if (!response.ok) return;
         const saved = await response.json();
-        if (active && Array.isArray(saved.messages)) setMessages(saved.messages);
+        if (active && Array.isArray(saved.messages)) { setConversationId(latest.id); setMessages(saved.messages); }
       } catch (error) { console.warn('Impossible de charger les conversations R2:', error); }
     })();
     return () => { active = false; };
