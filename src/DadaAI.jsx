@@ -18,7 +18,7 @@ const words = {
     failed: 'Le traitement a échoué. Vérifiez le fichier et réessayez.',
     file: 'Fichier joint', remove: 'Retirer', saved: 'Document Word créé.',
     noAi: 'Le service de réponse intelligente n’est pas encore configuré. Les opérations sur fichiers disponibles restent utilisables.',
-    actions: ['Convertir un PDF en Word','Fusionner des PDF','Extraire des pages d’un PDF','Compresser une image','Résumer un document','Corriger un texte']
+    actions: ['Convertir un PDF en Word','Fusionner des PDF','Extraire des pages d’un PDF','Compresser un PDF','Compresser une image','Résumer un document','Corriger un texte']
   },
   en: {
     title: 'Dada AI gets the work done',
@@ -32,7 +32,7 @@ const words = {
     failed: 'Processing failed. Check the file and try again.',
     file: 'Attached file', remove: 'Remove', saved: 'Word document created.',
     noAi: 'The intelligent response service is not configured yet. Available file operations can still be used.',
-    actions: ['Convert PDF to Word','Merge PDFs','Extract PDF pages','Compress an image','Summarize a document','Proofread text']
+    actions: ['Convert PDF to Word','Merge PDFs','Extract PDF pages','Compress a PDF','Compress an image','Summarize a document','Proofread text']
   }
 };
 
@@ -84,7 +84,7 @@ export default function DadaAI({ session, lang = 'fr' }) {
     const wantsMerge = matches(lower, [/fusion/, /combine/, /merge/, /rassembler/]);
     const wantsSplit = matches(lower, [/extraire/, /séparer/, /separer/, /split/, /pages?\s*\d/]);
     const wantsWord = matches(lower, [/word/, /docx/, /convert/]) && pdfs.length > 0;
-    const wantsImage = matches(lower, [/compress/, /rédui/, /redui/, /taille/, /resize/]) && images.length > 0;
+    const wantsImage = matches(lower, [/compress/, /rédui/, /redui/, /taille/, /resize/]) && images.length > 0;\n    const wantsPdfOptimize = matches(lower, [/compress/, /optimis/, /allég/, /alleg/]) && pdfs.length > 0;
     const wantsSummary = matches(lower, [/résum/, /resum/, /summary/, /synthèse/, /synthese/, /corrig/, /reformul/, /tradui/, /translate/]);
 
     if (wantsMerge) {
@@ -118,7 +118,7 @@ export default function DadaAI({ session, lang = 'fr' }) {
       save(await Packer.toBlob(doc), stem(pdfs[0].name) + '.docx');
       return lang === 'fr' ? 'J’ai converti le texte du PDF en document Word. La mise en page complexe et les images peuvent nécessiter des ajustements.' : 'I converted the PDF text into a Word document. Complex layouts and images may need adjustments.';
     }
-    if (wantsImage) {
+    if (wantsPdfOptimize) {\n      if (pdfs.length !== 1) throw new Error(t.needFile + ' (un seul PDF)');\n      const source = await PDFDocument.load(await pdfs[0].arrayBuffer());\n      const optimized = await source.save({ useObjectStreams: true, objectsPerTick: 50 });\n      save(new Blob([optimized], { type: 'application/pdf' }), stem(pdfs[0].name) + '-optimise.pdf');\n      return lang === 'fr' ? 'J’ai réenregistré le PDF avec une optimisation structurelle. Attention : cela ne garantit pas une forte réduction de taille, car les images intégrées ne sont pas recompressées.' : 'I re-saved the PDF with structural optimization. Note: this does not guarantee a large size reduction because embedded images are not recompressed.';\n    }\n    if (wantsImage) {
       if (images.length !== 1) throw new Error(t.needFile + ' (une seule image)');
       const file = images[0], url = URL.createObjectURL(file), img = new Image();
       await new Promise((resolve, reject) => { img.onload = resolve; img.onerror = reject; img.src = url; });
