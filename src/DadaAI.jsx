@@ -177,6 +177,7 @@ export default function DadaAI({ session, lang = 'fr' }) {
     const wantsPdfToImage = pdfs.length > 0 && matches(lower, [/pdf.*image/, /pdf.*jpg/, /pdf.*png/, /convert.*jpg/, /convert.*png/, /extraire.*image/]);
     if (wantsImageToPdf) {
       const out = await PDFDocument.create();
+      const imageArchive = images.length > 1 ? new JSZip() : null;
       for (const file of images) {
         const img = await loadImage(file);
         const canvas = document.createElement('canvas');
@@ -194,6 +195,7 @@ export default function DadaAI({ session, lang = 'fr' }) {
     if (wantsPdfToImage) {
       if (pdfs.length !== 1) throw new Error(t.needFile + ' (un seul PDF à la fois)');
       const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(await pdfs[0].arrayBuffer()) }).promise;
+      const archive = new JSZip();
       for (let n = 1; n <= pdf.numPages; n++) {
         const page = await pdf.getPage(n);
         const viewport = page.getViewport({ scale: 1.7 });
@@ -201,9 +203,11 @@ export default function DadaAI({ session, lang = 'fr' }) {
         canvas.width = Math.ceil(viewport.width); canvas.height = Math.ceil(viewport.height);
         await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
         const blob = await canvasBlob(canvas, 'image/jpeg', 0.9);
-        save(blob, stem(pdfs[0].name) + '-page-' + n + '.jpg');
+        archive.file(stem(pdfs[0].name) + '-page-' + n + '.jpg', blob);
       }
-      return lang === 'fr' ? 'J’ai converti chaque page du PDF en image JPG.' : 'I converted each PDF page into a JPG image.';
+      const zipBlob = await archive.generateAsync({ type: 'blob' });
+      save(zipBlob, stem(pdfs[0].name) + '-images-jpg.zip');
+      return lang === 'fr' ? 'J’ai converti les ' + pdf.numPages + ' pages en JPG et regroupé les images dans un fichier ZIP.' : 'I converted all ' + pdf.numPages + ' pages to JPG and packed the images into one ZIP file.';
     }
     if (images.length && matches(lower, [/compresser/, /compress/, /rédui/, /redui/, /taille/, /resize/, /redimension/, /convertir/, /convert/, /format/, /pivoter/, /rotation/, /tourner/, /recadrer/, /crop/])) {
       const formatMatch = lower.match(/\b(webp|png|jpe?g|jpg)\b/);
@@ -249,7 +253,13 @@ export default function DadaAI({ session, lang = 'fr' }) {
           ctx.drawImage(img, -width / 2, -height / 2, width, height);
         } else ctx.drawImage(img, 0, 0, width, height);
         const blob = await canvasBlob(canvas, imageMime(format), format === 'png' ? undefined : quality);
-        save(blob, stem(file.name) + '-modifiee.' + (format === 'jpg' ? 'jpg' : format));
+        const outputName = stem(file.name) + '-modifiee.' + (format === 'jpg' ? 'jpg' : format);
+        if (imageArchive) imageArchive.file(outputName, blob);
+        else save(blob, outputName);
+      }
+      if (imageArchive) {
+        const zipBlob = await imageArchive.generateAsync({ type: 'blob' });
+        save(zipBlob, 'dada-images-modifiees.zip');
       }
       const detail = dimensionMatch ? dimensionMatch[1] + '×' + dimensionMatch[2] : (matches(lower, [/compress/, /compresser/]) ? 'compression' : 'modification');
       return lang === 'fr' ? 'J’ai traité ' + images.length + ' image(s) : ' + detail + ', format ' + format.toUpperCase() + (rotation ? ', rotation ' + rotation + '°' : '') + '. Les fichiers sont téléchargés.' : 'Processed ' + images.length + ' image(s): ' + detail + ', ' + format.toUpperCase() + ' format' + (rotation ? ', rotated ' + rotation + '°' : '') + '. Files downloaded.';
