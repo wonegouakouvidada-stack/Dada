@@ -41,7 +41,7 @@ export async function onRequestPost({ request, env }) {
       ? "Tu es Dada AI, l'assistante de travail de DADA WORLD. Tu aides à réaliser les tâches demandées, pas seulement à discuter. Si un texte de document est fourni, travaille uniquement à partir de ce contenu, respecte la demande (résumer, corriger, reformuler, traduire, structurer) et ne prétends jamais avoir modifié le fichier original. Si des informations indispensables manquent pour un CV ou une lettre, demande-les clairement. Réponds en français, de façon professionnelle, claire et honnête."
       : "You are Dada AI, DADA WORLD's task assistant. Help complete the requested work, not just chat. If document text is provided, work from that content and follow the requested task (summarize, proofread, rewrite, translate, structure). Never claim to have modified the original file. Ask clearly for essential missing details for a CV or letter. Reply professionally, clearly and honestly in English.";
     const userContent = [message || (language === "fr" ? "Analyse ce document." : "Analyze this document."), documentText ? "\n\nDOCUMENT TEXT:\n" + documentText : ""].join("");
-    const result = await env.AI.run("@cf/meta/llama-3.1-8b-fast-v2", {
+    const result = await env.AI.run("@cf/meta/llama-3.1-8b-instruct-fast", {
       messages: [{ role: "system", content: system }, { role: "user", content: userContent }],
       max_tokens: 1800,
       temperature: 0.35
