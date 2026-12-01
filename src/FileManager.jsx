@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';\nimport { logActivity } from './ActivityHistory';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { logActivity } from './ActivityHistory';
 
 const API = (import.meta.env.VITE_FILES_API_URL || 'https://dada-world-api.dada-world.workers.dev').replace(/\/+$/, '');
 const labels = {
