@@ -13,3 +13,27 @@
 .brand span{display:inline-flex;align-items:center;gap:5px}
 .auth-logo{display:block;width:150px;height:150px;object-fit:contain;margin:0 auto 22px;mix-blend-mode:multiply}
 @media(max-width:600px){.brand-logo{width:58px;height:58px}.auth-logo{width:132px;height:132px}}
+
+.subscription-panel,.admin-panel{max-width:800px;margin:24px 0 35px;padding:24px;background:#fff;border:1px solid #e7def3;border-radius:20px;box-shadow:0 14px 40px #2810520d}
+.subscription-panel h2,.admin-panel h2{font:600 27px 'Playfair Display';color:var(--violet-deep);margin:0 0 8px}
+.subscription-panel p,.admin-panel p{font-size:12px;line-height:1.6;color:#746b83}
+.subscription-select{display:flex;flex-direction:column;gap:8px;margin:18px 0;color:#55476a;font-size:12px}
+.subscription-select select,.admin-activate select,.admin-activate input,.admin-price input{padding:12px;border:1px solid #e2d9ef;border-radius:9px;background:#fff;color:var(--violet-deep);min-width:0}
+.subscription-whatsapp{display:inline-flex;align-items:center;justify-content:center;padding:13px 18px;border-radius:10px;background:#1e9d63;color:#fff;text-decoration:none;font-size:12px;font-weight:700}
+.subscription-note{font-size:10px!important;color:#8c829a!important;margin-top:14px}
+.admin-head{display:flex;justify-content:space-between;gap:14px;align-items:flex-start}
+.admin-head h2{margin-bottom:6px}
+.admin-stats{display:flex;flex-wrap:wrap;gap:12px;margin:18px 0;padding:14px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.admin-stats span{display:flex;flex-direction:column;gap:4px;color:#746b83;font-size:10px}
+.admin-stats b{font-size:20px;color:var(--violet-deep)}
+.admin-panel h3{font-size:14px;color:var(--violet-deep);margin:22px 0 12px}
+.admin-price{display:grid;grid-template-columns:1.3fr 1fr 75px auto;gap:8px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.admin-price strong{font-size:11px;color:#55476a}
+.admin-price button,.admin-activate button{border:0;border-radius:9px;padding:11px 13px;background:linear-gradient(100deg,#5424a6,#793fe0);color:white;font-size:11px;font-weight:700}
+.admin-price small{grid-column:1/-1;color:#8c829a;font-size:10px}
+.admin-activate{display:grid;grid-template-columns:1.5fr 1fr .8fr auto;gap:8px}
+.admin-list{display:flex;flex-direction:column;gap:8px}
+.admin-list div{display:flex;justify-content:space-between;gap:12px;padding:10px;border-bottom:1px solid var(--line);font-size:11px;color:#55476a}
+.admin-list small{color:#8c829a}
+.admin-notice{color:#16845b!important}
+@media(max-width:600px){.subscription-panel,.admin-panel{padding:16px}.admin-price{grid-template-columns:1fr 1fr 65px}.admin-price strong{grid-column:1/-1}.admin-price button{grid-column:1/-1}.admin-activate{grid-template-columns:1fr}.admin-list div{flex-direction:column;gap:4px}}
