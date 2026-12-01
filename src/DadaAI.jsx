@@ -337,6 +337,11 @@ export default function DadaAI({ session, lang = 'fr' }) {
     setFiles([]);
     setMessages(prev => [...prev, { role: 'user', text, files: attached.map(f => f.name) }]);\n    await logActivity(session?.user?.id, 'ai_request', text || (lang === 'fr' ? 'Traitement de fichiers' : 'File processing'), attached.length ? attached.length + ' fichier(s)' : '');
     try {
+      for (const file of attached) {
+        const uploadName = file.name.normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/[^a-zA-Z0-9._ -]/g,'_');
+        const stored = await fetch(conversationApi + '/api/files', { method: 'POST', headers: { Authorization: 'Bearer ' + session.access_token, 'Content-Type': file.type || 'application/octet-stream', 'X-File-Name': uploadName }, body: file });
+        if (!stored.ok) { const issue = await stored.json().catch(() => ({})); console.warn('Pièce jointe non archivée dans R2:', issue.error || file.name); }
+      }
       attached = await expandArchives(attached);
       let reply = await processFiles(text, attached);
       if (!reply) {
