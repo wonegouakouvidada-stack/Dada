@@ -122,7 +122,7 @@ export default function DadaAI({ session, lang = 'fr' }) {
   const [messages, setMessages] = useState([]);
   const [conversationId, setConversationId] = useState(() => crypto.randomUUID());
   const [conversationList, setConversationList] = useState([]);
-  const conversationApi = (import.meta.env.VITE_FILES_API_URL || 'https://dada-world-api.dada-world.workers.dev').replace(/\\/+$/, '');
+  const conversationApi = (import.meta.env.VITE_FILES_API_URL || 'https://dada-world-api.dada-world.workers.dev').replace(/\/+$/, '');
   useEffect(() => {
     let active = true;
     (async () => {
