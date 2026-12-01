@@ -4,7 +4,8 @@ import * as pdfjsLib from 'pdfjs-dist';
 import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import mammoth from 'mammoth';
 import JSZip from 'jszip';
-import { Document, Packer, Paragraph } from 'docx';\nimport { logActivity } from './ActivityHistory';
+import { Document, Packer, Paragraph } from 'docx';
+import { logActivity } from './ActivityHistory';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
