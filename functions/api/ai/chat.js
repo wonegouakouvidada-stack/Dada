@@ -21,24 +21,26 @@ export async function onRequestPost({ request, env }) {
     cache: "no-store"
   });
   if (!userResponse.ok) return Response.json({ error: "Authentication required" }, { status: 401 });
+
   let body;
   try { body = await request.json(); } catch { return Response.json({ error: "Invalid JSON" }, { status: 400 }); }
   const message = typeof body.message === "string" ? body.message.trim() : "";
+  const documentText = typeof body.documentText === "string" ? body.documentText.slice(0, 18000) : "";
   const language = body.language === "en" ? "en" : "fr";
-  if (!message || message.length > 4000) {
-    return Response.json({ error: "Message must contain 1 to 4000 characters" }, { status: 400 });
+  if ((!message && !documentText) || message.length > 4000) {
+    return Response.json({ error: "A task or document is required" }, { status: 400 });
   }
-  if (!env.AI) return Response.json({ error: "Dada AI is not configured" }, { status: 503 });
+  if (!env.AI) return Response.json({ error: "Dada AI is not configured. The Cloudflare AI binding must be enabled." }, { status: 503 });
+
   try {
+    const system = language === "fr"
+      ? "Tu es Dada AI, l'assistante de travail de DADA WORLD. Tu aides à réaliser les tâches demandées, pas seulement à discuter. Si un texte de document est fourni, travaille uniquement à partir de ce contenu, respecte la demande (résumer, corriger, reformuler, traduire, structurer) et ne prétends jamais avoir modifié le fichier original. Si des informations indispensables manquent pour un CV ou une lettre, demande-les clairement. Réponds en français, de façon professionnelle, claire et honnête."
+      : "You are Dada AI, DADA WORLD's task assistant. Help complete the requested work, not just chat. If document text is provided, work from that content and follow the requested task (summarize, proofread, rewrite, translate, structure). Never claim to have modified the original file. Ask clearly for essential missing details for a CV or letter. Reply professionally, clearly and honestly in English.";
+    const userContent = [message || (language === "fr" ? "Analyse ce document." : "Analyze this document."), documentText ? "\n\nDOCUMENT TEXT:\n" + documentText : ""].join("");
     const result = await env.AI.run("@cf/meta/llama-3.1-8b-instruct-fast", {
-      messages: [
-        { role: "system", content: language === "fr"
-          ? "Tu es Dada AI, l’assistante intelligente de DADA WORLD. Réponds en français avec gentillesse, clarté et professionnalisme. Sois précise, utile et honnête. N’invente pas de faits."
-          : "You are Dada AI, the intelligent assistant of DADA WORLD. Reply in English with kindness, clarity and professionalism. Be accurate, useful and honest. Do not invent facts." },
-        { role: "user", content: message }
-      ],
-      max_tokens: 900,
-      temperature: 0.6
+      messages: [{ role: "system", content: system }, { role: "user", content: userContent }],
+      max_tokens: 1800,
+      temperature: 0.35
     });
     const reply = typeof result?.response === "string" ? result.response : "";
     if (!reply) return Response.json({ error: "No answer was generated" }, { status: 502 });
