@@ -353,7 +353,7 @@ export default function DadaAI({ session, lang = 'fr' }) {
     setPrompt(''); setError(''); setLastResult(''); setBusy(true);
     let attached = [...files];
     setFiles([]);
-    setMessages(prev => [...prev, { role: 'user', text, files: attached.map(f => f.name) }]);\n    await logActivity(session?.user?.id, 'ai_request', text || (lang === 'fr' ? 'Traitement de fichiers' : 'File processing'), attached.length ? attached.length + ' fichier(s)' : '');
+    setMessages(prev => [...prev, { role: 'user', text, files: attached.map(f => f.name) }]);\n    await logActivity(session?.user?.id, 'ai_request', lang === 'fr' ? 'Message envoyé à Dada AI' : 'Message sent to Dada AI', attached.length ? attached.length + ' pièce(s) jointe(s)' : '');
     try {
       for (const file of attached) {
         const uploadName = file.name.normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/[^a-zA-Z0-9._ -]/g,'_');
