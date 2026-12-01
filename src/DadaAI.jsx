@@ -1,0 +1,208 @@
+import React, { useRef, useState } from 'react';
+import { PDFDocument } from 'pdf-lib';
+import * as pdfjsLib from 'pdfjs-dist';
+import { Document, Packer, Paragraph } from 'docx';
+
+pdfjsLib.GlobalWorkerOptions.workerSrc = new URL('pdfjs-dist/build/pdf.worker.min.mjs', import.meta.url).toString();
+
+const words = {
+  fr: {
+    title: 'Dada AI travaille pour vous',
+    sub: 'Déposez vos fichiers et dites simplement ce que vous voulez obtenir.',
+    welcome: 'Bonjour ! Je suis Dada AI. Envoyez un document ou décrivez le travail à réaliser : je vais m’en occuper.',
+    placeholder: 'Ex. : Convertis ce PDF en Word…',
+    attach: 'Joindre un fichier', send: 'Envoyer', busy: 'Dada AI travaille…',
+    download: 'Télécharger le résultat Word', ready: 'Votre fichier est prêt.',
+    needFile: 'Joignez le fichier concerné pour que je puisse effectuer cette opération.',
+    unsupported: 'Je ne peux pas encore traiter ce format directement. Essayez avec un PDF, JPG, PNG ou WebP.',
+    failed: 'Le traitement a échoué. Vérifiez le fichier et réessayez.',
+    file: 'Fichier joint', remove: 'Retirer', saved: 'Document Word créé.',
+    noAi: 'Le service de réponse intelligente n’est pas encore configuré. Les opérations sur fichiers disponibles restent utilisables.',
+    actions: ['Convertir un PDF en Word','Fusionner des PDF','Extraire des pages d’un PDF','Compresser une image','Résumer un document','Corriger un texte']
+  },
+  en: {
+    title: 'Dada AI gets the work done',
+    sub: 'Attach your files and simply tell me what you want.',
+    welcome: 'Hello! I’m Dada AI. Attach a document or describe the task and I’ll take care of it.',
+    placeholder: 'E.g. Convert this PDF to Word…',
+    attach: 'Attach a file', send: 'Send', busy: 'Dada AI is working…',
+    download: 'Download Word result', ready: 'Your file is ready.',
+    needFile: 'Attach the file needed for this task.',
+    unsupported: 'I cannot process this format directly yet. Try PDF, JPG, PNG or WebP.',
+    failed: 'Processing failed. Check the file and try again.',
+    file: 'Attached file', remove: 'Remove', saved: 'Word document created.',
+    noAi: 'The intelligent response service is not configured yet. Available file operations can still be used.',
+    actions: ['Convert PDF to Word','Merge PDFs','Extract PDF pages','Compress an image','Summarize a document','Proofread text']
+  }
+};
+
+const save = (blob, name) => {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = url; a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+};
+const stem = name => name.replace(/\.[^.]+$/, '');
+const matches = (s, patterns) => patterns.some(p => p.test(s));
+
+async function pdfText(file) {
+  const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+  const pages = [];
+  for (let i = 1; i <= pdf.numPages; i++) {
+    const page = await pdf.getPage(i);
+    const content = await page.getTextContent();
+    pages.push(content.items.map(x => x.str || '').join(' '));
+  }
+  return pages.join('\n\n');
+}
+
+function pageIndexes(spec, total) {
+  const out = new Set();
+  for (const part of spec.split(',')) {
+    const m = part.trim().match(/^(\d+)(?:\s*-\s*(\d+))?$/);
+    if (!m) throw new Error('Invalid page selection');
+    const a = Number(m[1]), b = Number(m[2] || m[1]);
+    if (a < 1 || b < a || b > total) throw new Error('Page number out of range');
+    for (let n = a; n <= b; n++) out.add(n - 1);
+  }
+  return [...out].sort((a,b) => a-b);
+}
+
+export default function DadaAI({ session, lang = 'fr' }) {
+  const t = words[lang] || words.fr;
+  const [messages, setMessages] = useState([]);
+  const [prompt, setPrompt] = useState('');
+  const [files, setFiles] = useState([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [lastResult, setLastResult] = useState('');
+  const picker = useRef(null);
+
+  async function processFiles(instruction, attached) {
+    const lower = instruction.toLowerCase();
+    const pdfs = attached.filter(f => f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf'));
+    const images = attached.filter(f => f.type.startsWith('image/') || /\.(png|jpe?g|webp)$/i.test(f.name));
+    const wantsMerge = matches(lower, [/fusion/, /combine/, /merge/, /rassembler/]);
+    const wantsSplit = matches(lower, [/extraire/, /séparer/, /separer/, /split/, /pages?\s*\d/]);
+    const wantsWord = matches(lower, [/word/, /docx/, /convert/]) && pdfs.length > 0;
+    const wantsImage = matches(lower, [/compress/, /rédui/, /redui/, /taille/, /resize/]) && images.length > 0;
+    const wantsSummary = matches(lower, [/résum/, /resum/, /summary/, /synthèse/, /synthese/, /corrig/, /reformul/, /tradui/, /translate/]);
+
+    if (wantsMerge) {
+      if (pdfs.length < 2) throw new Error(t.needFile + ' (au moins deux PDF)');
+      const merged = await PDFDocument.create();
+      for (const file of pdfs) {
+        const source = await PDFDocument.load(await file.arrayBuffer());
+        const pages = await merged.copyPages(source, source.getPageIndices());
+        pages.forEach(p => merged.addPage(p));
+      }
+      save(new Blob([await merged.save({ useObjectStreams: true })], { type: 'application/pdf' }), 'dada-world-fusion.pdf');
+      return lang === 'fr' ? 'J’ai fusionné les ' + pdfs.length + ' PDF. Le fichier fusionné a été téléchargé.' : 'I merged ' + pdfs.length + ' PDFs. The merged file has been downloaded.';
+    }
+    if (wantsSplit) {
+      if (pdfs.length !== 1) throw new Error(t.needFile + ' (un seul PDF)');
+      const match = lower.match(/(?:pages?|page)\s*(?:n°|no\.?|:)?\s*([\d,\s-]+)/i);
+      const spec = match?.[1]?.trim() || window.prompt(lang === 'fr' ? 'Quelles pages extraire ? Exemple : 1-3,5' : 'Which pages should I extract? Example: 1-3,5');
+      if (!spec) return lang === 'fr' ? 'Indiquez les pages à extraire, par exemple 1-3,5.' : 'Please specify pages, e.g. 1-3,5.';
+      const source = await PDFDocument.load(await pdfs[0].arrayBuffer());
+      const out = await PDFDocument.create();
+      const pages = await out.copyPages(source, pageIndexes(spec, source.getPageCount()));
+      pages.forEach(p => out.addPage(p));
+      save(new Blob([await out.save()], { type: 'application/pdf' }), stem(pdfs[0].name) + '-extrait.pdf');
+      return lang === 'fr' ? 'J’ai extrait les pages ' + spec + ' et téléchargé le nouveau PDF.' : 'I extracted pages ' + spec + ' and downloaded the new PDF.';
+    }
+    if (wantsWord) {
+      if (pdfs.length !== 1) throw new Error(t.needFile + ' (un seul PDF)');
+      const text = await pdfText(pdfs[0]);
+      if (!text.trim()) throw new Error(lang === 'fr' ? 'Ce PDF ne contient pas de texte sélectionnable. Il faut un OCR pour les documents scannés.' : 'This PDF has no selectable text. Scanned documents need OCR.');
+      const doc = new Document({ sections: [{ children: text.split(/\n+/).filter(Boolean).map(line => new Paragraph(line)) }] });
+      save(await Packer.toBlob(doc), stem(pdfs[0].name) + '.docx');
+      return lang === 'fr' ? 'J’ai converti le texte du PDF en document Word. La mise en page complexe et les images peuvent nécessiter des ajustements.' : 'I converted the PDF text into a Word document. Complex layouts and images may need adjustments.';
+    }
+    if (wantsImage) {
+      if (images.length !== 1) throw new Error(t.needFile + ' (une seule image)');
+      const file = images[0], url = URL.createObjectURL(file), img = new Image();
+      await new Promise((resolve, reject) => { img.onload = resolve; img.onerror = reject; img.src = url; });
+      const canvas = document.createElement('canvas');
+      const scale = Math.min(1, 1800 / Math.max(img.naturalWidth, img.naturalHeight));
+      canvas.width = Math.round(img.naturalWidth * scale); canvas.height = Math.round(img.naturalHeight * scale);
+      canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+      URL.revokeObjectURL(url);
+      const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.78));
+      if (!blob) throw new Error(t.failed);
+      save(blob, stem(file.name) + '-optimisee.jpg');
+      return lang === 'fr' ? 'J’ai réduit les dimensions si nécessaire et optimisé l’image en JPEG.' : 'I resized the image if needed and optimized it as JPEG.';
+    }
+    if (wantsSummary && attached.length) {
+      const file = attached[0];
+      let content = '';
+      if (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')) content = await pdfText(file);
+      else if (file.type.startsWith('text/')) content = await file.text();
+      else throw new Error(t.unsupported);
+      return await askAI(instruction, content);
+    }
+    return null;
+  }
+
+  async function askAI(instruction, documentText = '') {
+    const api = (import.meta.env.VITE_API_URL || window.location.origin).replace(/\/+$/, '');
+    const response = await fetch(api + '/api/ai/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.access_token },
+      body: JSON.stringify({ message: instruction, documentText: documentText.slice(0, 18000), language: lang })
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || data.detail || t.noAi);
+    if (typeof data.reply !== 'string' || !data.reply.trim()) throw new Error(t.noAi);
+    return data.reply;
+  }
+
+  async function send(e) {
+    e?.preventDefault();
+    const text = prompt.trim();
+    if ((!text && !files.length) || busy) return;
+    setPrompt(''); setError(''); setLastResult(''); setBusy(true);
+    const attached = [...files];
+    setFiles([]);
+    setMessages(prev => [...prev, { role: 'user', text, files: attached.map(f => f.name) }]);
+    try {
+      let reply = await processFiles(text, attached);
+      if (!reply) {
+        const docText = attached.length && (attached[0].type === 'application/pdf' || attached[0].name.toLowerCase().endsWith('.pdf')) ? await pdfText(attached[0]) : '';
+        reply = await askAI(text || (lang === 'fr' ? 'Analyse ce fichier et explique son contenu.' : 'Analyze this file and explain its contents.'), docText);
+      }
+      setMessages(prev => [...prev, { role: 'assistant', text: reply }]);
+      setLastResult(reply);
+    } catch (err) {
+      setError(err.message || t.failed);
+      setMessages(prev => [...prev, { role: 'assistant', text: err.message || t.failed }]);
+    } finally { setBusy(false); }
+  }
+
+  async function exportWord() {
+    if (!lastResult) return;
+    const doc = new Document({ sections: [{ children: lastResult.split('\n').map(line => new Paragraph(line)) }] });
+    save(await Packer.toBlob(doc), 'dada-ai-resultat.docx');
+  }
+
+  return <section className="assistant agent-assistant">
+    <div className="assistant-head"><div className="avatar">✦</div><div><h2>Dada AI</h2><p>{t.sub}</p></div><span className="online" /></div>
+    <div className="agent-heading"><h2>{t.title}</h2><p>{t.sub}</p></div>
+    <div className="agent-actions">{t.actions.map((x,i)=><button key={x} type="button" onClick={() => setPrompt(x)}>{x}</button>)}</div>
+    <div className="chat agent-chat">
+      {messages.length === 0 && <div className="bubble assistant-bubble">{t.welcome}</div>}
+      {messages.map((m,i)=><div key={i} className={'agent-message ' + (m.role === 'user' ? 'user-message' : '')}>
+        <div className={'bubble ' + (m.role === 'user' ? 'user-bubble' : 'assistant-bubble')}>{m.text}</div>
+        {m.files?.length > 0 && <small>{t.file}: {m.files.join(', ')}</small>}
+      </div>)}
+      {busy && <div className="bubble assistant-bubble">{t.busy}</div>}
+    </div>
+    {lastResult && <button className="agent-export" type="button" onClick={exportWord}>{t.download}</button>}
+    <form className="chat-form agent-form" onSubmit={send}>
+      <input ref={picker} type="file" multiple accept=".pdf,.txt,.jpg,.jpeg,.png,.webp,application/pdf,text/plain,image/*" onChange={e=>setFiles(Array.from(e.target.files || []))} />
+      <button className="agent-attach" type="button" onClick={()=>picker.current?.click()}>{t.attach} +</button>
+      <div className="agent-compose"><textarea value={prompt} onChange={e=>setPrompt(e.target.value)} placeholder={t.placeholder} rows={2}/><button className="send" disabled={busy || (!prompt.trim() && !files.length)}>{t.send} ↗</button></div>
+    </form>
+    {files.length > 0 && <div className="agent-pending">{files.map((f,i)=><span key={i}>{f} <button type="button" onClick={()=>setFiles(old=>old.filter((_,j)=>j!==i))}>×</button></span>)}</div>}
+    {error && <p className="error">{error}</p>}
+  </section>;
+}
