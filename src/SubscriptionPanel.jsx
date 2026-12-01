@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { supabase } from './supabase';\nimport { logActivity } from './ActivityHistory';
+import { supabase } from './supabase';
+import { logActivity } from './ActivityHistory';
 
 const PHONE = '22897159944';
 export default function SubscriptionPanel({ lang='fr' }) {
