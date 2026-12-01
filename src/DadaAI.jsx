@@ -177,7 +177,6 @@ export default function DadaAI({ session, lang = 'fr' }) {
     const wantsPdfToImage = pdfs.length > 0 && matches(lower, [/pdf.*image/, /pdf.*jpg/, /pdf.*png/, /convert.*jpg/, /convert.*png/, /extraire.*image/]);
     if (wantsImageToPdf) {
       const out = await PDFDocument.create();
-      const imageArchive = images.length > 1 ? new JSZip() : null;
       for (const file of images) {
         const img = await loadImage(file);
         const canvas = document.createElement('canvas');
@@ -210,6 +209,7 @@ export default function DadaAI({ session, lang = 'fr' }) {
       return lang === 'fr' ? 'J’ai converti les ' + pdf.numPages + ' pages en JPG et regroupé les images dans un fichier ZIP.' : 'I converted all ' + pdf.numPages + ' pages to JPG and packed the images into one ZIP file.';
     }
     if (images.length && matches(lower, [/compresser/, /compress/, /rédui/, /redui/, /taille/, /resize/, /redimension/, /convertir/, /convert/, /format/, /pivoter/, /rotation/, /tourner/, /recadrer/, /crop/])) {
+      const imageArchive = images.length > 1 ? new JSZip() : null;
       const formatMatch = lower.match(/\b(webp|png|jpe?g|jpg)\b/);
       const format = formatMatch ? (formatMatch[1].startsWith('jp') ? 'jpg' : formatMatch[1]) : (matches(lower, [/png/]) ? 'png' : matches(lower, [/webp/]) ? 'webp' : 'jpg');
       const dimensionMatch = lower.match(/(\d{2,4})\s*[x×]\s*(\d{2,4})/);
