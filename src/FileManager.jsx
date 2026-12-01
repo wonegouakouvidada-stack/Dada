@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 
-const API = (import.meta.env.VITE_FILES_API_URL || 'https://dada-world-api.dada-world.workers.dev').replace(/\\/+$/, '');
+const API = (import.meta.env.VITE_FILES_API_URL || 'https://dada-world-api.dada-world.workers.dev').replace(/\/+$/, '');
 const labels = {
   fr: { title:'Mes fichiers', desc:'Un espace privé pour vos documents et images.', upload:'Choisir un fichier', uploading:'Envoi en cours…', empty:'Aucun fichier pour le moment.', refresh:'Actualiser', download:'Télécharger', remove:'Supprimer', used:'Espace utilisé', free:'Gratuit', premium:'Premium', allowed:'Formats acceptés : ZIP, PDF, DOC, DOCX, JPG, PNG et WebP.', failed:'Une erreur est survenue.', confirm:'Supprimer ce fichier ?', loading:'Chargement…' },
   en: { title:'My files', desc:'A private space for your documents and images.', upload:'Choose a file', uploading:'Uploading…', empty:'No files yet.', refresh:'Refresh', download:'Download', remove:'Delete', used:'Storage used', free:'Free', premium:'Premium', allowed:'Accepted formats: ZIP, PDF, DOC, DOCX, JPG, PNG and WebP.', failed:'Something went wrong.', confirm:'Delete this file?', loading:'Loading…' }
@@ -35,7 +35,7 @@ export default function FileManager({ session, lang='fr' }) {
     xhr.open('POST',API+'/api/files');
     xhr.setRequestHeader('Authorization','Bearer '+session.access_token);
     xhr.setRequestHeader('Content-Type',file.type||mimeFor(file.name));
-    const asciiName=file.name.normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/[^a-zA-Z0-9._ -]/g,'_');
+    const asciiName=file.name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9._ -]/g,'_');
     xhr.setRequestHeader('X-File-Name',asciiName);
     xhr.upload.onprogress=e=>{if(e.lengthComputable)setProgress(Math.round(e.loaded/e.total*100))};
     xhr.onload=()=>{let data={};try{data=JSON.parse(xhr.responseText)}catch{};if(xhr.status>=200&&xhr.status<300){setMessage('');load()}else setMessage(data.error||t.failed);setBusy(false);setProgress(0);if(input.current)input.current.value=''};
