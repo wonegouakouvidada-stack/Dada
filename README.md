@@ -1,37 +1,38 @@
-# DADA WORLD — React + Python
+# DADA WORLD
 
-Cette base comprend une interface React/Vite, l'inscription et la connexion Supabase Auth, une API Python/FastAPI et Dada AI côté serveur.
+Dépôt organisé en trois parties : interface React/Vite, API FastAPI active et modules de documents/paiement conservés dans un espace backend séparé.
 
-## Frontend
-1. Crée un fichier `.env` à la racine en copiant `.env.example`.
-2. Renseigne `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` et `VITE_API_URL`.
-3. Exécute `npm install`, puis `npm run dev`.
+## Interface web (racine du dépôt)
+- `src/main.jsx`, `src/style.css`, `src/supabase.js` : application React.
+- `index.html`, `vite.config.js`, `package.json` : configuration Vite.
+- Variables nécessaires : `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `VITE_API_URL`.
+- Lancer : `npm install`, puis `npm run dev`. Compiler : `npm run build`.
 
-## Backend Python
-À la racine du dépôt :
+## API active (FastAPI)
+Le point d'entrée actuellement documenté est `src.main:app`.
+Variables serveur : `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `ANTHROPIC_API_KEY`, `AI_MODEL`, `FRONTEND_ORIGIN`.
+Lancer localement :
 ```bash
 python -m venv .venv
-# Linux/macOS/Android : source .venv/bin/activate
-# Windows : .venv\\Scripts\\activate
+source .venv/bin/activate
 pip install -r requirements.txt
 uvicorn src.main:app --reload --host 0.0.0.0 --port 8000
 ```
-Vérifie ensuite `/health` sur le serveur Python.
+Le endpoint `/health` permet de vérifier le service.
+
+## Modules CV, PDF et paiement (backend/)
+Les anciens fichiers CV/PDF et paiement ont été déplacés dans un package Python cohérent :
+- `backend/app/cv_ai.py`, `backend/app/documents.py`, `backend/app/payments.py`
+- `backend/config.py`, `backend/db.py`, `backend/models.py`, `backend/security.py`
+- `backend/services/pdf.py` et `backend/templates/`
+
+Ces modules sont conservés, mais **ne sont pas encore raccordés aux routes de l'API active**. Les paiements FedaPay et l'export PDF ne doivent donc pas être considérés comme opérationnels ou prêts pour la production. Leur intégration nécessitera une étape dédiée et des tests.
 
 ## Supabase
-Dans Authentication > Providers > Email, active Email. Utilise uniquement la clé publishable dans le navigateur. Ne mets jamais une clé service_role/secret dans React.
+La migration SQL est dans `supabase/migrations/`. Elle doit être exécutée dans le bon projet Supabase avant d'utiliser les fonctions correspondantes. Dans le navigateur, utiliser uniquement la clé publishable ; ne jamais exposer une clé service_role.
 
-## Important
-- Le chat Dada AI nécessite une clé API Anthropic sur le serveur Python.
-- Les paiements, abonnements, quotas, stockage R2, commandes vocales et déploiement public ne sont pas activés dans cette base.
-- Ce code est un socle de démarrage, pas encore une version SaaS complète prête à vendre.
-- Si ton dépôt contient déjà un `.env` suivi par Git, retire-le du dépôt et renouvelle les secrets qu’il contenait.
+## Cloudflare
+Le Worker est dans `cloudflare/worker.js`. Configurer `FRONTEND_ORIGIN` avec l'origine exacte du site. Le déploiement Vite du frontend et le déploiement de l'API Python sont deux sujets distincts : publier le frontend ne publie pas automatiquement FastAPI.
 
-## Cloudflare Worker
-Le Worker de `cloudflare/worker.js` utilise la variable d’environnement `FRONTEND_ORIGIN`.
-Configure-la dans les paramètres du Worker avec l’origine exacte de ton site (par exemple `https://ton-domaine.com`). Pour plusieurs sites, sépare les origines par des virgules. Le Worker refuse les autres origines ; il n’utilise plus le joker `*`.
-
-## Sécurité
-- Ne committe jamais `.env`. Le dépôt fournit `.env.example` comme modèle sans vraies clés.
-- La suppression d’un fichier dans le dernier commit ne l’efface pas des anciens commits Git. Si un secret était présent dans l’ancien `.env`, révoque-le et génère-en un nouveau chez le fournisseur concerné.
-- Les clés privées (Anthropic, service role Supabase, clés de paiement ou jetons Cloudflare) doivent rester uniquement dans les variables d’environnement du serveur ou du Worker.
+## Variables et sécurité
+Copier `.env.example` vers `.env` en local et compléter les valeurs. Ne jamais committer `.env`, mots de passe, jetons ou clés privées. Si une clé a déjà été publiée dans l'historique Git, la révoquer et la renouveler.
