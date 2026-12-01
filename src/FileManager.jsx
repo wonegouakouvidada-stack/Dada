@@ -6,6 +6,7 @@ const labels = {
   en: { title:'My files', desc:'A private space for your documents and images.', upload:'Choose a file', uploading:'Uploading…', empty:'No files yet.', refresh:'Refresh', download:'Download', remove:'Delete', used:'Storage used', free:'Free', premium:'Premium', allowed:'Accepted formats: ZIP, PDF, DOC, DOCX, JPG, PNG and WebP.', failed:'Something went wrong.', confirm:'Delete this file?', loading:'Loading…' }
 };
 const sizeText = n => { const b=Number(n)||0; return b<1024*1024 ? (b/1024).toFixed(0)+' Ko' : (b/1024/1024).toFixed(1)+' Mo'; };
+const dateText = (value, lang) => { const d=new Date(value); return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString(lang==='fr'?'fr-FR':'en-CA'); };
 const mimeFor = name => ({zip:'application/zip',pdf:'application/pdf',doc:'application/msword',docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp'})[name.split('.').pop().toLowerCase()] || 'application/octet-stream';
 
 export default function FileManager({ session, lang='fr' }) {
@@ -39,7 +40,9 @@ export default function FileManager({ session, lang='fr' }) {
     xhr.setRequestHeader('X-File-Name',asciiName);
     xhr.upload.onprogress=e=>{if(e.lengthComputable)setProgress(Math.round(e.loaded/e.total*100))};
     xhr.onload=()=>{let data={};try{data=JSON.parse(xhr.responseText)}catch{};if(xhr.status>=200&&xhr.status<300){setMessage('');load()}else setMessage(data.error||t.failed);setBusy(false);setProgress(0);if(input.current)input.current.value=''};
-    xhr.onerror=()=>{setMessage(t.failed);setBusy(false);setProgress(0)};
+    xhr.onerror=()=>{setMessage(lang==='fr'?'Connexion au service de fichiers impossible. Vérifiez le réseau et les autorisations du service.':'Could not connect to file storage. Check the network and service permissions.');setBusy(false);setProgress(0)};
+    xhr.ontimeout=()=>{setMessage(lang==='fr'?'Le délai d’envoi est dépassé. Réessayez avec un fichier plus petit.':'Upload timed out. Try a smaller file.');setBusy(false);setProgress(0)};
+    xhr.timeout=120000;
     xhr.send(file);
   }
   async function download(file){
@@ -56,6 +59,6 @@ export default function FileManager({ session, lang='fr' }) {
     <div className="files-actions"><input ref={input} type="file" accept=".zip,.pdf,.doc,.docx,.jpg,.jpeg,.png,.webp" onChange={e=>upload(e.target.files?.[0])}/><button className="files-upload" disabled={busy} onClick={()=>input.current?.click()}>{busy?t.uploading:t.upload}</button><small>{t.allowed}</small></div>
     {busy&&<div className="upload-progress"><div style={{width:progress+'%'}}/></div>}
     {message&&<p className="error">{message}</p>}
-    {loading?<p className="files-empty">{t.loading}</p>:files.length===0?<p className="files-empty">{t.empty}</p>:<div className="file-list">{files.map(f=><div className="file-row" key={f.id}><div className="file-type">{f.extension.toUpperCase()}</div><div className="file-info"><strong>{f.original_name}</strong><span>{sizeText(f.size_bytes)} · {new Date(f.created_at).toLocaleDateString(lang==='fr'?'fr-FR':'en-CA')}</span></div><button onClick={()=>download(f)}>{t.download}</button><button className="file-delete" onClick={()=>remove(f)}>{t.remove}</button></div>)}</div>}
+    {loading?<p className="files-empty">{t.loading}</p>:files.length===0?<p className="files-empty">{t.empty}</p>:<div className="file-list">{files.map(f=><div className="file-row" key={f.id}><div className="file-type">{f.extension.toUpperCase()}</div><div className="file-info"><strong>{f.original_name}</strong><span>{sizeText(f.size_bytes)} · {dateText(f.created_at,lang)}</span></div><button onClick={()=>download(f)}>{t.download}</button><button className="file-delete" onClick={()=>remove(f)}>{t.remove}</button></div>)}</div>}
   </section>;
 }
