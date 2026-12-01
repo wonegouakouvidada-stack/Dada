@@ -52,7 +52,9 @@ async function pdfText(file) {
     const content = await page.getTextContent();
     pages.push(content.items.map(x => x.str || '').join(' '));
   }
-  return pages.join('\n\n');
+  return pages.join('
+
+');
 }
 
 function pageIndexes(spec, total) {
@@ -84,7 +86,8 @@ export default function DadaAI({ session, lang = 'fr' }) {
     const wantsMerge = matches(lower, [/fusion/, /combine/, /merge/, /rassembler/]);
     const wantsSplit = matches(lower, [/extraire/, /séparer/, /separer/, /split/, /pages?\s*\d/]);
     const wantsWord = matches(lower, [/word/, /docx/, /convert/]) && pdfs.length > 0;
-    const wantsImage = matches(lower, [/compress/, /rédui/, /redui/, /taille/, /resize/]) && images.length > 0;\n    const wantsPdfOptimize = matches(lower, [/compress/, /optimis/, /allég/, /alleg/]) && pdfs.length > 0;
+    const wantsImage = matches(lower, [/compress/, /rédui/, /redui/, /taille/, /resize/]) && images.length > 0;
+    const wantsPdfOptimize = matches(lower, [/compress/, /optimis/, /allég/, /alleg/]) && pdfs.length > 0;
     const wantsSummary = matches(lower, [/résum/, /resum/, /summary/, /synthèse/, /synthese/, /corrig/, /reformul/, /tradui/, /translate/]);
 
     if (wantsMerge) {
@@ -114,11 +117,19 @@ export default function DadaAI({ session, lang = 'fr' }) {
       if (pdfs.length !== 1) throw new Error(t.needFile + ' (un seul PDF)');
       const text = await pdfText(pdfs[0]);
       if (!text.trim()) throw new Error(lang === 'fr' ? 'Ce PDF ne contient pas de texte sélectionnable. Il faut un OCR pour les documents scannés.' : 'This PDF has no selectable text. Scanned documents need OCR.');
-      const doc = new Document({ sections: [{ children: text.split(/\n+/).filter(Boolean).map(line => new Paragraph(line)) }] });
+      const doc = new Document({ sections: [{ children: text.split(/
++/).filter(Boolean).map(line => new Paragraph(line)) }] });
       save(await Packer.toBlob(doc), stem(pdfs[0].name) + '.docx');
       return lang === 'fr' ? 'J’ai converti le texte du PDF en document Word. La mise en page complexe et les images peuvent nécessiter des ajustements.' : 'I converted the PDF text into a Word document. Complex layouts and images may need adjustments.';
     }
-    if (wantsPdfOptimize) {\n      if (pdfs.length !== 1) throw new Error(t.needFile + ' (un seul PDF)');\n      const source = await PDFDocument.load(await pdfs[0].arrayBuffer());\n      const optimized = await source.save({ useObjectStreams: true, objectsPerTick: 50 });\n      save(new Blob([optimized], { type: 'application/pdf' }), stem(pdfs[0].name) + '-optimise.pdf');\n      return lang === 'fr' ? 'J’ai réenregistré le PDF avec une optimisation structurelle. Attention : cela ne garantit pas une forte réduction de taille, car les images intégrées ne sont pas recompressées.' : 'I re-saved the PDF with structural optimization. Note: this does not guarantee a large size reduction because embedded images are not recompressed.';\n    }\n    if (wantsImage) {
+    if (wantsPdfOptimize) {
+      if (pdfs.length !== 1) throw new Error(t.needFile + ' (un seul PDF)');
+      const source = await PDFDocument.load(await pdfs[0].arrayBuffer());
+      const optimized = await source.save({ useObjectStreams: true, objectsPerTick: 50 });
+      save(new Blob([optimized], { type: 'application/pdf' }), stem(pdfs[0].name) + '-optimise.pdf');
+      return lang === 'fr' ? 'J’ai réenregistré le PDF avec une optimisation structurelle. Attention : cela ne garantit pas une forte réduction de taille, car les images intégrées ne sont pas recompressées.' : 'I re-saved the PDF with structural optimization. Note: this does not guarantee a large size reduction because embedded images are not recompressed.';
+    }
+    if (wantsImage) {
       if (images.length !== 1) throw new Error(t.needFile + ' (une seule image)');
       const file = images[0], url = URL.createObjectURL(file), img = new Image();
       await new Promise((resolve, reject) => { img.onload = resolve; img.onerror = reject; img.src = url; });
@@ -180,7 +191,8 @@ export default function DadaAI({ session, lang = 'fr' }) {
 
   async function exportWord() {
     if (!lastResult) return;
-    const doc = new Document({ sections: [{ children: lastResult.split('\n').map(line => new Paragraph(line)) }] });
+    const doc = new Document({ sections: [{ children: lastResult.split('
+').map(line => new Paragraph(line)) }] });
     save(await Packer.toBlob(doc), 'dada-ai-resultat.docx');
   }
 
