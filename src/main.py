@@ -1,22 +1,32 @@
 from contextlib import asynccontextmanager
-from fastapi import FastAPI
+from fastapi import FastAPI, Depends
 from fastapi.middleware.cors import CORSMiddleware
-from .config import settings
-from .db import engine, Base
-from .routers import auth, ai, documents, payments
+from pydantic import BaseModel, Field
+from .config import FRONTEND_ORIGIN
+from .auth import require_user
+from .ai import answer
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    async with engine.begin() as conn:  # dev uniquement : passer à Alembic en production
-        await conn.run_sync(Base.metadata.create_all)
     yield
 
-app = FastAPI(title="CV & Lettre API", lifespan=lifespan)
-app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins.split(","),
-                   allow_methods=["*"], allow_headers=["*"])
-for r in (auth, ai, documents, payments):
-    app.include_router(r.router)
+app=FastAPI(title='DADA WORLD API', version='1.0.0', lifespan=lifespan)
+origins=[origin.strip() for origin in FRONTEND_ORIGIN.split(',') if origin.strip()]
+app.add_middleware(CORSMiddleware, allow_origins=origins, allow_credentials=True,
+                   allow_methods=['GET','POST','OPTIONS'], allow_headers=['Authorization','Content-Type'])
 
-@app.get("/health")
+class ChatRequest(BaseModel):
+    message: str = Field(min_length=1, max_length=6000)
+    language: str = Field(default='fr', pattern='^(fr|en)$')
+
+@app.get('/health')
 async def health():
-    return {"ok": True}
+    return {'ok':True,'service':'DADA WORLD API'}
+
+@app.get('/api/me')
+async def me(user: dict = Depends(require_user)):
+    return {'id':user.get('id'),'email':user.get('email')}
+
+@app.post('/api/ai/chat')
+async def chat(body: ChatRequest, user: dict = Depends(require_user)):
+    return {'reply':await answer(body.message, body.language)}
