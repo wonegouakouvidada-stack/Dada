@@ -4,7 +4,7 @@ import { supabase } from './supabase';
 export default function AdminPanel({ lang='fr' }) {
   const fr=lang==='fr';
   const [data,setData]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[allowed,setAllowed]=useState(true);
-  const [prices,setPrices]=useState({premium_monthly:{amount:'',currency:'XOF'},premium_yearly:{amount:'',currency:'XOF'}});
+  const [prices,setPrices]=useState({premium_weekly:{amount:'',currency:'XOF'},premium_monthly:{amount:'',currency:'XOF'},premium_yearly:{amount:'',currency:'XOF'}});
   const [email,setEmail]=useState(''),[plan,setPlan]=useState('premium_monthly'),[provider,setProvider]=useState('whatsapp');
   const load=useCallback(async()=>{
     setBusy(true);setError('');
@@ -42,7 +42,7 @@ export default function AdminPanel({ lang='fr' }) {
       <div className="admin-stats"><span><b>{data.users?.length||0}</b>{fr?' membres':' members'}</span><span><b>{data.subscriptions?.filter(s=>s.status==='active').length||0}</b>{fr?' abonnements actifs':' active subscriptions'}</span><span><b>{data.payments?.length||0}</b>{fr?' paiements':' payments'}</span></div>
       <h3>{fr?'Tarifs des abonnements':'Subscription prices'}</h3>
       {(data.plans||[]).filter(p=>p.code!=='free').map(p=><div className="admin-price" key={p.code}>
-        <strong>{p.code==='premium_monthly'?(fr?'Premium mensuel':'Monthly Premium'):(fr?'Premium annuel':'Yearly Premium')}</strong>
+        <strong>{p.code==='premium_weekly'?(fr?'Premium hebdomadaire':'Weekly Premium'):p.code==='premium_monthly'?(fr?'Premium mensuel':'Monthly Premium'):(fr?'Premium annuel':'Yearly Premium')}</strong>
         <input aria-label="Prix" inputMode="numeric" value={prices[p.code]?.amount??''} onChange={e=>setPrices(old=>({...old,[p.code]:{...old[p.code],amount:e.target.value}}))} placeholder={fr?'Prix':'Price'}/>
         <input aria-label="Devise" maxLength="3" value={prices[p.code]?.currency??'XOF'} onChange={e=>setPrices(old=>({...old,[p.code]:{...old[p.code],currency:e.target.value.toUpperCase()}}))}/>
         <button onClick={()=>savePrice(p.code)}>{fr?'Enregistrer':'Save'}</button>
@@ -51,7 +51,7 @@ export default function AdminPanel({ lang='fr' }) {
       <h3>{fr?'Activer un abonnement après vérification du paiement':'Activate a subscription after payment verification'}</h3>
       <form className="admin-activate" onSubmit={activate}>
         <input type="email" required placeholder="client@exemple.com" value={email} onChange={e=>setEmail(e.target.value)}/>
-        <select value={plan} onChange={e=>setPlan(e.target.value)}><option value="premium_monthly">{fr?'Premium mensuel':'Monthly Premium'}</option><option value="premium_yearly">{fr?'Premium annuel':'Yearly Premium'}</option></select>
+        <select value={plan} onChange={e=>setPlan(e.target.value)}><option value="premium_weekly">{fr?'Premium hebdomadaire':'Weekly Premium'}</option><option value="premium_monthly">{fr?'Premium mensuel':'Monthly Premium'}</option><option value="premium_yearly">{fr?'Premium annuel':'Yearly Premium'}</option></select>
         <select value={provider} onChange={e=>setProvider(e.target.value)}><option value="whatsapp">WhatsApp</option><option value="fedapay">FedaPay</option></select>
         <button type="submit">{fr?'Confirmer le paiement et activer':'Confirm payment and activate'}</button>
       </form>
