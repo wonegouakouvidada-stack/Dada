@@ -1,0 +1,61 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+
+const API = (import.meta.env.VITE_FILES_API_URL || 'https://dada-world-api.dada-world.workers.dev').replace(/\\/+$/, '');
+const labels = {
+  fr: { title:'Mes fichiers', desc:'Un espace privé pour vos documents et images.', upload:'Choisir un fichier', uploading:'Envoi en cours…', empty:'Aucun fichier pour le moment.', refresh:'Actualiser', download:'Télécharger', remove:'Supprimer', used:'Espace utilisé', free:'Gratuit', premium:'Premium', allowed:'Formats acceptés : ZIP, PDF, DOC, DOCX, JPG, PNG et WebP.', failed:'Une erreur est survenue.', confirm:'Supprimer ce fichier ?', loading:'Chargement…' },
+  en: { title:'My files', desc:'A private space for your documents and images.', upload:'Choose a file', uploading:'Uploading…', empty:'No files yet.', refresh:'Refresh', download:'Download', remove:'Delete', used:'Storage used', free:'Free', premium:'Premium', allowed:'Accepted formats: ZIP, PDF, DOC, DOCX, JPG, PNG and WebP.', failed:'Something went wrong.', confirm:'Delete this file?', loading:'Loading…' }
+};
+const sizeText = n => { const b=Number(n)||0; return b<1024*1024 ? (b/1024).toFixed(0)+' Ko' : (b/1024/1024).toFixed(1)+' Mo'; };
+const mimeFor = name => ({zip:'application/zip',pdf:'application/pdf',doc:'application/msword',docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp'})[name.split('.').pop().toLowerCase()] || 'application/octet-stream';
+
+export default function FileManager({ session, lang='fr' }) {
+  const t=labels[lang]||labels.fr;
+  const [files,setFiles]=useState([]),[quota,setQuota]=useState(null),[busy,setBusy]=useState(false);
+  const [progress,setProgress]=useState(0),[message,setMessage]=useState(''),[loading,setLoading]=useState(true);
+  const input=useRef(null);
+  const headers={Authorization:'Bearer '+session.access_token};
+  const load=useCallback(async()=>{
+    setLoading(true);setMessage('');
+    try{
+      const [f,q]=await Promise.all([
+        fetch(API+'/api/files',{headers}),
+        fetch(API+'/api/files/quota',{headers})
+      ]);
+      const fd=await f.json(),qd=await q.json();
+      if(!f.ok)throw new Error(fd.error||t.failed);
+      if(!q.ok)throw new Error(qd.error||t.failed);
+      setFiles(fd.files||[]);setQuota(qd);
+    }catch(e){setMessage(e.message||t.failed)}finally{setLoading(false)}
+  },[session.access_token,lang]);
+  useEffect(()=>{load()},[load]);
+  function upload(file){
+    if(!file)return;
+    setBusy(true);setProgress(0);setMessage('');
+    const xhr=new XMLHttpRequest();
+    xhr.open('POST',API+'/api/files');
+    xhr.setRequestHeader('Authorization','Bearer '+session.access_token);
+    xhr.setRequestHeader('Content-Type',file.type||mimeFor(file.name));
+    const asciiName=file.name.normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/[^a-zA-Z0-9._ -]/g,'_');
+    xhr.setRequestHeader('X-File-Name',asciiName);
+    xhr.upload.onprogress=e=>{if(e.lengthComputable)setProgress(Math.round(e.loaded/e.total*100))};
+    xhr.onload=()=>{let data={};try{data=JSON.parse(xhr.responseText)}catch{};if(xhr.status>=200&&xhr.status<300){setMessage('');load()}else setMessage(data.error||t.failed);setBusy(false);setProgress(0);if(input.current)input.current.value=''};
+    xhr.onerror=()=>{setMessage(t.failed);setBusy(false);setProgress(0)};
+    xhr.send(file);
+  }
+  async function download(file){
+    try{const r=await fetch(API+'/api/files/'+file.id,{headers});if(!r.ok)throw new Error(t.failed);const blob=await r.blob();const href=URL.createObjectURL(blob);const a=document.createElement('a');a.href=href;a.download=file.original_name;document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(href)}catch(e){setMessage(e.message||t.failed)}
+  }
+  async function remove(file){
+    if(!window.confirm(t.confirm))return;
+    try{const r=await fetch(API+'/api/files/'+file.id,{method:'DELETE',headers});const d=await r.json();if(!r.ok)throw new Error(d.error||t.failed);await load()}catch(e){setMessage(e.message||t.failed)}
+  }
+  const percent=quota?Math.min(100,quota.used_bytes/quota.quota_bytes*100):0;
+  return <section className="files-panel">
+    <div className="files-head"><div><p className="eyebrow">DADA WORLD</p><h2>{t.title}</h2><p>{t.desc}</p></div><button className="files-refresh" onClick={load}>{t.refresh}</button></div>
+    <div className="storage-meter"><div className="storage-label"><strong>{t.used}</strong><span>{quota?sizeText(quota.used_bytes)+' / '+sizeText(quota.quota_bytes):t.loading} · {quota?.plan==='premium'?t.premium:t.free}</span></div><div className="meter-track"><span style={{width:percent+'%'}}/></div></div>
+    <div className="files-actions"><input ref={input} type="file" accept=".zip,.pdf,.doc,.docx,.jpg,.jpeg,.png,.webp" onChange={e=>upload(e.target.files?.[0])}/><button className="files-upload" disabled={busy} onClick={()=>input.current?.click()}>{busy?t.uploading:t.upload}</button><small>{t.allowed}</small></div>
+    {busy&&<div className="upload-progress"><div style={{width:progress+'%'}}/></div>}
+    {message&&<p className="error">{message}</p>}
+    {loading?<p className="files-empty">{t.loading}</p>:files.length===0?<p className="files-empty">{t.empty}</p>:<div className="file-list">{files.map(f=><div className="file-row" key={f.id}><div className="file-type">{f.extension.toUpperCase()}</div><div className="file-info"><strong>{f.original_name}</strong><span>{sizeText(f.size_bytes)} · {new Date(f.created_at).toLocaleDateString(lang==='fr'?'fr-FR':'en-CA')}</span></div><button onClick={()=>download(f)}>{t.download}</button><button className="file-delete" onClick={()=>remove(f)}>{t.remove}</button></div>)}</div>}
+  </section>;
+}
