@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';\nimport { logActivity } from './ActivityHistory';
 
 const API = (import.meta.env.VITE_FILES_API_URL || 'https://dada-world-api.dada-world.workers.dev').replace(/\/+$/, '');
 const labels = {
@@ -39,18 +39,18 @@ export default function FileManager({ session, lang='fr' }) {
     const asciiName=file.name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9._ -]/g,'_');
     xhr.setRequestHeader('X-File-Name',asciiName);
     xhr.upload.onprogress=e=>{if(e.lengthComputable)setProgress(Math.round(e.loaded/e.total*100))};
-    xhr.onload=()=>{let data={};try{data=JSON.parse(xhr.responseText)}catch{};if(xhr.status>=200&&xhr.status<300){setMessage('');load()}else setMessage(data.error||t.failed);setBusy(false);setProgress(0);if(input.current)input.current.value=''};
+    xhr.onload=()=>{let data={};try{data=JSON.parse(xhr.responseText)}catch{};if(xhr.status>=200&&xhr.status<300){setMessage('');logActivity(session?.user?.id,'file_upload',lang==='fr'?'Fichier envoyé':'File uploaded',file.name);load()}else setMessage(data.error||t.failed);setBusy(false);setProgress(0);if(input.current)input.current.value=''};
     xhr.onerror=()=>{setMessage(lang==='fr'?'Connexion au service de fichiers impossible. Vérifiez le réseau et les autorisations du service.':'Could not connect to file storage. Check the network and service permissions.');setBusy(false);setProgress(0)};
     xhr.ontimeout=()=>{setMessage(lang==='fr'?'Le délai d’envoi est dépassé. Réessayez avec un fichier plus petit.':'Upload timed out. Try a smaller file.');setBusy(false);setProgress(0)};
     xhr.timeout=120000;
     xhr.send(file);
   }
   async function download(file){
-    try{const r=await fetch(API+'/api/files/'+file.id,{headers});if(!r.ok)throw new Error(t.failed);const blob=await r.blob();const href=URL.createObjectURL(blob);const a=document.createElement('a');a.href=href;a.download=file.original_name;document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(href)}catch(e){setMessage(e.message||t.failed)}
+    try{const r=await fetch(API+'/api/files/'+file.id,{headers});if(!r.ok)throw new Error(t.failed);const blob=await r.blob();const href=URL.createObjectURL(blob);const a=document.createElement('a');a.href=href;a.download=file.original_name;document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(href);await logActivity(session?.user?.id,'file_download',lang==='fr'?'Fichier téléchargé':'File downloaded',file.original_name)}catch(e){setMessage(e.message||t.failed)}
   }
   async function remove(file){
     if(!window.confirm(t.confirm))return;
-    try{const r=await fetch(API+'/api/files/'+file.id,{method:'DELETE',headers});const d=await r.json();if(!r.ok)throw new Error(d.error||t.failed);await load()}catch(e){setMessage(e.message||t.failed)}
+    try{const r=await fetch(API+'/api/files/'+file.id,{method:'DELETE',headers});const d=await r.json();if(!r.ok)throw new Error(d.error||t.failed);await logActivity(session?.user?.id,'file_delete',lang==='fr'?'Fichier supprimé':'File deleted',file.original_name);await load()}catch(e){setMessage(e.message||t.failed)}
   }
   const percent=quota?Math.min(100,quota.used_bytes/quota.quota_bytes*100):0;
   return <section className="files-panel">
