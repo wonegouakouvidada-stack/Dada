@@ -169,13 +169,21 @@ export default function DadaAI({ session, lang = 'fr' }) {
       return lang === 'fr' ? 'J’ai réduit les dimensions si nécessaire et optimisé l’image en JPEG.' : 'I resized the image if needed and optimized it as JPEG.';
     }
     if (wantsSummary && attached.length) {
-      const file = attached[0];
-      let content = '';
-      if (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')) content = await pdfText(file);
-      else if (/\.docx$/i.test(file.name)) { const result = await mammoth.extractRawText({ arrayBuffer: await file.arrayBuffer() }); content = result.value; }
-      else if (file.type.startsWith('text/') || /\\.txt$/i.test(file.name)) content = await file.text();
-      else throw new Error(t.unsupported);
-      return await askAI(instruction, content);
+      const parts = [];
+      for (const file of attached) {
+        const name = file.name.toLowerCase();
+        let content = '';
+        if (file.type === 'application/pdf' || name.endsWith('.pdf')) content = await pdfText(file);
+        else if (name.endsWith('.docx')) {
+          const result = await mammoth.extractRawText({ arrayBuffer: await file.arrayBuffer() });
+          content = result.value;
+        } else if (file.type.startsWith('text/') || /\.(txt|csv)$/i.test(name)) content = await file.text();
+        else if (name.endsWith('.rtf')) content = (await file.text()).replace(/\\'[0-9a-f]{2}/gi, ' ').replace(/\\[a-z]+-?\d* ?/gi, ' ').replace(/[{}]/g, ' ');
+        else throw new Error(lang === 'fr' ? 'Pour analyser ce fichier, utilisez un PDF, DOCX, TXT, CSV ou RTF. Les images peuvent être redimensionnées ou compressées.' : 'To analyze this file, use PDF, DOCX, TXT, CSV or RTF. Images can be resized or compressed.');
+        if (content.trim()) parts.push('### ' + file.name + '\n' + content);
+      }
+      if (!parts.length) throw new Error(t.unsupported);
+      return await askAI(instruction, parts.join('\n\n').slice(0, 18000));
     }
     return null;
   }
@@ -205,7 +213,13 @@ export default function DadaAI({ session, lang = 'fr' }) {
       attached = await expandArchives(attached);
       let reply = await processFiles(text, attached);
       if (!reply) {
-        const docText = attached.length && (attached[0].type === 'application/pdf' || attached[0].name.toLowerCase().endsWith('.pdf')) ? await pdfText(attached[0]) : '';
+        let docText = '';
+        if (attached.length) {
+          const first = attached[0];
+          if (first.type === 'application/pdf' || first.name.toLowerCase().endsWith('.pdf')) docText = await pdfText(first);
+          else if (first.name.toLowerCase().endsWith('.docx')) docText = (await mammoth.extractRawText({ arrayBuffer: await first.arrayBuffer() })).value;
+          else if (first.type.startsWith('text/') || /\.(txt|csv)$/i.test(first.name)) docText = await first.text();
+        }
         reply = await askAI(text || (lang === 'fr' ? 'Analyse ce fichier et explique son contenu.' : 'Analyze this file and explain its contents.'), docText);
       }
       setMessages(prev => [...prev, { role: 'assistant', text: reply }]);
