@@ -121,6 +121,7 @@ export default function DadaAI({ session, lang = 'fr' }) {
   const t = words[lang] || words.fr;
   const [messages, setMessages] = useState([]);
   const [conversationId, setConversationId] = useState(() => crypto.randomUUID());
+  const [conversationList, setConversationList] = useState([]);
   const conversationApi = (import.meta.env.VITE_FILES_API_URL || 'https://dada-world-api.dada-world.workers.dev').replace(/\\/+$/, '');
   useEffect(() => {
     let active = true;
@@ -129,8 +130,11 @@ export default function DadaAI({ session, lang = 'fr' }) {
       try {
         const list = await fetch(conversationApi + '/api/conversations', { headers: { Authorization: 'Bearer ' + session.access_token } });
         const data = await list.json();
-        const latest = data.conversations?.[0];
-        if (!list.ok || !latest) return;
+        const available = data.conversations || [];
+        if (!list.ok) return;
+        if (active) setConversationList(available);
+        const latest = available[0];
+        if (!latest) return;
         const response = await fetch(conversationApi + '/api/conversations/' + latest.id, { headers: { Authorization: 'Bearer ' + session.access_token } });
         if (!response.ok) return;
         const saved = await response.json();
@@ -139,6 +143,16 @@ export default function DadaAI({ session, lang = 'fr' }) {
     })();
     return () => { active = false; };
   }, [session?.access_token]);
+  async function openConversation(id) {
+    if (!id) return;
+    try {
+      const response = await fetch(conversationApi + '/api/conversations/' + id, { headers: { Authorization: 'Bearer ' + session.access_token } });
+      if (!response.ok) throw new Error('Conversation indisponible');
+      const saved = await response.json();
+      setConversationId(id); setMessages(saved.messages || []); setLastResult(''); setError('');
+    } catch (error) { setError(error.message || 'Impossible d’ouvrir cette conversation.'); }
+  }
+  function newConversation() { setConversationId(crypto.randomUUID()); setMessages([]); setLastResult(''); setError(''); }
   async function persistConversation(nextMessages) {
     if (!session?.access_token) return;
     try {
@@ -375,6 +389,13 @@ export default function DadaAI({ session, lang = 'fr' }) {
   return <section className="assistant agent-assistant">
     <div className="assistant-head"><div className="avatar">✦</div><div><h2>Dada AI</h2><p>{t.sub}</p></div><span className="online" /></div>
     <div className="agent-heading"><h2>{t.title}</h2><p>{t.sub}</p></div>
+    <div className="agent-actions" style={{display:'flex',gap:8,alignItems:'center',flexWrap:'wrap'}}>
+      <button type="button" onClick={newConversation}>{lang==='fr'?'Nouvelle discussion':'New chat'} +</button>
+      <select aria-label={lang==='fr'?'Discussions enregistrées':'Saved conversations'} value={conversationId} onChange={e=>openConversation(e.target.value)}>
+        <option value={conversationId}>{lang==='fr'?'Discussion actuelle':'Current chat'}</option>
+        {conversationList.filter(c=>c.id!==conversationId).map(c=><option key={c.id} value={c.id}>{c.title || (lang==='fr'?'Discussion':'Chat')}</option>)}
+      </select>
+    </div>
     <div className="agent-actions">{t.actions.map((x,i)=><button key={x} type="button" onClick={() => setPrompt(x)}>{x}</button>)}</div>
     <div className="chat agent-chat">
       {messages.length === 0 && <div className="bubble assistant-bubble">{t.welcome}</div>}
