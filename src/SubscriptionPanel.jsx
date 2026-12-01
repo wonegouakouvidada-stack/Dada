@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { supabase } from './supabase';
+import { supabase } from './supabase';\nimport { logActivity } from './ActivityHistory';
 
 const PHONE = '22897159944';
 export default function SubscriptionPanel({ lang='fr' }) {
@@ -23,7 +23,7 @@ export default function SubscriptionPanel({ lang='fr' }) {
         {plans.map(p=><option key={p.code} value={p.code}>{p.name?.[fr?'fr':'en']||p.code} — {p.price_minor!=null?new Intl.NumberFormat(fr?'fr-FR':'en-US').format(p.price_minor)+' '+(p.currency||'XOF'):(fr?'Prix à confirmer':'Price to confirm')}</option>)}
       </select>
     </label>
-    <a className="subscription-whatsapp" href={url} target="_blank" rel="noopener noreferrer">{fr?'Demander via WhatsApp':'Request via WhatsApp'} ↗</a>
+    <a className="subscription-whatsapp" href={url} target="_blank" rel="noopener noreferrer" onClick={async()=>{const {data}=await supabase.auth.getSession();await logActivity(data.session?.user?.id,"subscription_request",fr?"Demande d’abonnement":"Subscription request",planLabel)}}>{fr?'Demander via WhatsApp':'Request via WhatsApp'} ↗</a>
     <p className="subscription-note">{fr?'Paiement FedaPay conservé : son activation sera proposée séparément.':'FedaPay is retained and will be offered separately once enabled.'}</p>
   </section>;
 }
