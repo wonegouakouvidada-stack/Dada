@@ -4,6 +4,7 @@ import { supabase } from './supabase';
 import FileManager from './FileManager';
 import DadaAI from './DadaAI';
 import './style.css';
+import './agent.css';
 
 const copy = {
   fr: { eyebrow:'VOTRE UNIVERS NUMÉRIQUE', title:'Bienvenue dans', subtitle:'Un espace intelligent pour créer, apprendre et avancer.', intro:'DADA WORLD réunit vos outils numériques et votre assistante Dada AI dans une expérience simple.', email:'Adresse e-mail', password:'Mot de passe', login:'Se connecter', signup:'Créer mon compte', create:'Créer un compte', already:'J’ai déjà un compte', loading:'Chargement…', logout:'Déconnexion', dashboard:'Votre espace', free:'Offre gratuite', error:'Une erreur est survenue.', features:['Assistant intelligent','Outils numériques','Espace personnel'] },
