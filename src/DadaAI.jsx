@@ -167,6 +167,19 @@ export default function DadaAI({ session, lang = 'fr' }) {
       }
     } catch (error) { console.warn('Erreur d’archivage R2:', error); }
   }
+
+  async function saveResult(blob, name) {
+    const ext = name.split('.').pop().toLowerCase();
+    const mime = blob.type || ({pdf:'application/pdf',docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',zip:'application/zip',jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp'})[ext] || 'application/octet-stream';
+    if (session?.access_token) {
+      try {
+        const stored = await fetch(conversationApi + '/api/files', { method:'POST', headers:{Authorization:'Bearer '+session.access_token,'Content-Type':mime,'X-File-Name':name}, body:blob });
+        if (!stored.ok) console.warn('Résultat téléchargé mais non archivé dans R2:', (await stored.json().catch(()=>({}))).error || name);
+        else await logActivity(session.user.id,'file_upload',lang==='fr'?'Résultat archivé dans Mes fichiers':'Result saved to My files',name);
+      } catch (error) { console.warn('Résultat téléchargé mais archivage R2 impossible:',error); }
+    }
+    await saveResult(blob,name);
+  }
   const [prompt, setPrompt] = useState('');
   const [files, setFiles] = useState([]);
   const [busy, setBusy] = useState(false);
@@ -192,7 +205,7 @@ export default function DadaAI({ session, lang = 'fr' }) {
         const pages = await merged.copyPages(source, source.getPageIndices());
         pages.forEach(p => merged.addPage(p));
       }
-      save(new Blob([await merged.save({ useObjectStreams: true })], { type: 'application/pdf' }), 'dada-world-fusion.pdf');
+      await saveResult(new Blob([await merged.save({ useObjectStreams: true })], { type: 'application/pdf' }), 'dada-world-fusion.pdf');
       return lang === 'fr' ? 'J’ai fusionné les ' + pdfs.length + ' PDF. Le fichier fusionné a été téléchargé.' : 'I merged ' + pdfs.length + ' PDFs. The merged file has been downloaded.';
     }
     if (wantsSplit) {
@@ -204,7 +217,7 @@ export default function DadaAI({ session, lang = 'fr' }) {
       const out = await PDFDocument.create();
       const pages = await out.copyPages(source, pageIndexes(spec, source.getPageCount()));
       pages.forEach(p => out.addPage(p));
-      save(new Blob([await out.save()], { type: 'application/pdf' }), stem(pdfs[0].name) + '-extrait.pdf');
+      await saveResult(new Blob([await out.save()], { type: 'application/pdf' }), stem(pdfs[0].name) + '-extrait.pdf');
       return lang === 'fr' ? 'J’ai extrait les pages ' + spec + ' et téléchargé le nouveau PDF.' : 'I extracted pages ' + spec + ' and downloaded the new PDF.';
     }
     if (wantsWord) {
@@ -212,14 +225,14 @@ export default function DadaAI({ session, lang = 'fr' }) {
       const text = await pdfText(pdfs[0]);
       if (!text.trim()) throw new Error(lang === 'fr' ? 'Ce PDF ne contient pas de texte sélectionnable. Il faut un OCR pour les documents scannés.' : 'This PDF has no selectable text. Scanned documents need OCR.');
       const doc = new Document({ sections: [{ children: text.split(/\n+/).filter(Boolean).map(line => new Paragraph(line)) }] });
-      save(await Packer.toBlob(doc), stem(pdfs[0].name) + '.docx');
+      await saveResult(await Packer.toBlob(doc), stem(pdfs[0].name) + '.docx');
       return lang === 'fr' ? 'J’ai converti le texte du PDF en document Word. La mise en page complexe et les images peuvent nécessiter des ajustements.' : 'I converted the PDF text into a Word document. Complex layouts and images may need adjustments.';
     }
     if (wantsPdfOptimize) {
       if (pdfs.length !== 1) throw new Error(t.needFile + ' (un seul PDF)');
       const source = await PDFDocument.load(await pdfs[0].arrayBuffer());
       const optimized = await source.save({ useObjectStreams: true, objectsPerTick: 50 });
-      save(new Blob([optimized], { type: 'application/pdf' }), stem(pdfs[0].name) + '-optimise.pdf');
+      await saveResult(new Blob([optimized], { type: 'application/pdf' }), stem(pdfs[0].name) + '-optimise.pdf');
       return lang === 'fr' ? 'J’ai réenregistré le PDF avec une optimisation structurelle. Attention : cela ne garantit pas une forte réduction de taille, car les images intégrées ne sont pas recompressées.' : 'I re-saved the PDF with structural optimization. Note: this does not guarantee a large size reduction because embedded images are not recompressed.';
     }
     const wantsImageToPdf = images.length > 0 && matches(lower, [/image.*pdf/, /images?.*pdf/, /photo.*pdf/, /jpg.*pdf/, /png.*pdf/, /convert.*pdf/, /en pdf/]);
@@ -237,7 +250,7 @@ export default function DadaAI({ session, lang = 'fr' }) {
         const page = out.addPage([embedded.width, embedded.height]);
         page.drawImage(embedded, { x: 0, y: 0, width: embedded.width, height: embedded.height });
       }
-      save(new Blob([await out.save()], { type: 'application/pdf' }), 'dada-images.pdf');
+      await saveResult(new Blob([await out.save()], { type: 'application/pdf' }), 'dada-images.pdf');
       return lang === 'fr' ? 'J’ai converti les images sélectionnées en un seul PDF.' : 'I converted the selected images into one PDF.';
     }
     if (wantsPdfToImage) {
@@ -254,7 +267,7 @@ export default function DadaAI({ session, lang = 'fr' }) {
         archive.file(stem(pdfs[0].name) + '-page-' + n + '.jpg', blob);
       }
       const zipBlob = await archive.generateAsync({ type: 'blob' });
-      save(zipBlob, stem(pdfs[0].name) + '-images-jpg.zip');
+      await saveResult(zipBlob, stem(pdfs[0].name) + '-images-jpg.zip');
       return lang === 'fr' ? 'J’ai converti les ' + pdf.numPages + ' pages en JPG et regroupé les images dans un fichier ZIP.' : 'I converted all ' + pdf.numPages + ' pages to JPG and packed the images into one ZIP file.';
     }
     if (images.length && matches(lower, [/compresser/, /compress/, /rédui/, /redui/, /taille/, /resize/, /redimension/, /convertir/, /convert/, /format/, /pivoter/, /rotation/, /tourner/, /recadrer/, /crop/])) {
@@ -282,7 +295,7 @@ export default function DadaAI({ session, lang = 'fr' }) {
             cropCanvas.getContext('2d').drawImage(img, sx, sy, cropW, cropH, 0, 0, targetW, targetH);
             width = targetW; height = targetH;
             const blob = await canvasBlob(cropCanvas, imageMime(format), format === 'png' ? undefined : quality);
-            save(blob, stem(file.name) + '-recadree.' + (format === 'jpg' ? 'jpg' : format));
+            await saveResult(blob, stem(file.name) + '-recadree.' + (format === 'jpg' ? 'jpg' : format));
             continue;
           }
           const scale = Math.min(targetW / width, targetH / height);
@@ -304,11 +317,11 @@ export default function DadaAI({ session, lang = 'fr' }) {
         const blob = await canvasBlob(canvas, imageMime(format), format === 'png' ? undefined : quality);
         const outputName = stem(file.name) + '-modifiee.' + (format === 'jpg' ? 'jpg' : format);
         if (imageArchive) imageArchive.file(outputName, blob);
-        else save(blob, outputName);
+        else await saveResult(blob, outputName);
       }
       if (imageArchive) {
         const zipBlob = await imageArchive.generateAsync({ type: 'blob' });
-        save(zipBlob, 'dada-images-modifiees.zip');
+        await saveResult(zipBlob, 'dada-images-modifiees.zip');
       }
       const detail = dimensionMatch ? dimensionMatch[1] + '×' + dimensionMatch[2] : (matches(lower, [/compress/, /compresser/]) ? 'compression' : 'modification');
       return lang === 'fr' ? 'J’ai traité ' + images.length + ' image(s) : ' + detail + ', format ' + format.toUpperCase() + (rotation ? ', rotation ' + rotation + '°' : '') + '. Les fichiers sont téléchargés.' : 'Processed ' + images.length + ' image(s): ' + detail + ', ' + format.toUpperCase() + ' format' + (rotation ? ', rotated ' + rotation + '°' : '') + '. Files downloaded.';
@@ -390,7 +403,7 @@ export default function DadaAI({ session, lang = 'fr' }) {
   async function exportWord() {
     if (!lastResult) return;
     const doc = new Document({ sections: [{ children: lastResult.split(/\n/).map(line => new Paragraph(line)) }] });
-    save(await Packer.toBlob(doc), 'dada-ai-resultat.docx');
+    await saveResult(await Packer.toBlob(doc), 'dada-ai-resultat.docx');
   }
 
   return <section className="assistant agent-assistant">
