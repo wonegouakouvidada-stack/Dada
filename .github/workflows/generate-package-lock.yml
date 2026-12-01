@@ -42,3 +42,9 @@ jobs:
           git add package-lock.json
           git commit -m "chore: generate package-lock.json"
           git push origin HEAD:main
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build frontend
+        run: npm run build
