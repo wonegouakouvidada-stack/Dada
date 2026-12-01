@@ -19,6 +19,10 @@ function App() {
   const configured=Boolean(supabase);
 
   useEffect(()=>{
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(err => console.warn('PWA service worker:', err));
+  },[]);
+
+  useEffect(()=>{
     if(!supabase) return;
     supabase.auth.getSession().then(({data})=>setSession(data.session));
     const {data}=supabase.auth.onAuthStateChange((_event,s)=>setSession(s));
