@@ -161,6 +161,10 @@ export default function DadaAI({ session, lang = 'fr' }) {
         body: JSON.stringify({ language: lang, messages: nextMessages })
       });
       if (!response.ok) console.warn('La conversation n’a pas pu être archivée dans R2.');
+      else {
+        const list = await fetch(conversationApi + '/api/conversations', { headers: { Authorization: 'Bearer ' + session.access_token } });
+        const data = await list.json(); if (list.ok) setConversationList(data.conversations || []);
+      }
     } catch (error) { console.warn('Erreur d’archivage R2:', error); }
   }
   const [prompt, setPrompt] = useState('');
@@ -407,7 +411,7 @@ export default function DadaAI({ session, lang = 'fr' }) {
     </div>
     {lastResult && <button className="agent-export" type="button" onClick={exportWord}>{t.download}</button>}
     <form className="chat-form agent-form" onSubmit={send}>
-      <input ref={picker} type="file" multiple accept=".zip,.pdf,.docx,.txt,.rtf,.csv,.jpg,.jpeg,.png,.webp,.gif,.bmp,.tif,.tiff,application/zip,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/csv,image/*" onChange={e=>{setFiles(old=>[...old,...Array.from(e.target.files || [])]);e.target.value='';}} />
+      <input ref={picker} type="file" multiple accept=".zip,.pdf,.doc,.docx,.txt,.rtf,.csv,.jpg,.jpeg,.png,.webp,.gif,.bmp,.tif,.tiff,.mp4,.mov,.webm,.mp3,.wav,.m4a,application/zip,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/csv,image/*,audio/*,video/*" onChange={e=>{setFiles(old=>[...old,...Array.from(e.target.files || [])]);e.target.value='';}} />
       <button className="agent-attach" type="button" onClick={()=>picker.current?.click()}>{t.attach} +</button>
       <div className="agent-compose"><textarea value={prompt} onChange={e=>setPrompt(e.target.value)} placeholder={t.placeholder} rows={2}/><button className="send" disabled={busy || (!prompt.trim() && !files.length)}>{t.send} ↗</button></div>
     </form>
