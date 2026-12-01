@@ -11,7 +11,10 @@
   "dependencies": {
     "@supabase/supabase-js": "2.57.4",
     "react": "19.1.1",
-    "react-dom": "19.1.1"
+    "react-dom": "19.1.1",
+    "docx": "9.5.1",
+    "pdf-lib": "1.17.1",
+    "pdfjs-dist": "5.4.149"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "4.7.0",
