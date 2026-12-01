@@ -5,7 +5,7 @@ export default function AdminPanel({ lang='fr' }) {
   const fr=lang==='fr';
   const [data,setData]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[allowed,setAllowed]=useState(true);
   const [prices,setPrices]=useState({premium_weekly:{amount:'',currency:'XOF'},premium_monthly:{amount:'',currency:'XOF'},premium_yearly:{amount:'',currency:'XOF'}});
-  const [email,setEmail]=useState(''),[plan,setPlan]=useState('premium_monthly'),[provider,setProvider]=useState('whatsapp');
+  const [email,setEmail]=useState(''),[plan,setPlan]=useState('premium_weekly'),[provider,setProvider]=useState('whatsapp');
   const load=useCallback(async()=>{
     setBusy(true);setError('');
     const {data,error}=await supabase.rpc('admin_dashboard');
