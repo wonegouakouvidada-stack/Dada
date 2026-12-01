@@ -26,3 +26,12 @@ Dans Authentication > Providers > Email, active Email. Utilise uniquement la cl�
 - Les paiements, abonnements, quotas, stockage R2, commandes vocales et déploiement public ne sont pas activés dans cette base.
 - Ce code est un socle de démarrage, pas encore une version SaaS complète prête à vendre.
 - Si ton dépôt contient déjà un `.env` suivi par Git, retire-le du dépôt et renouvelle les secrets qu’il contenait.
+
+## Cloudflare Worker
+Le Worker de `cloudflare/worker.js` utilise la variable d’environnement `FRONTEND_ORIGIN`.
+Configure-la dans les paramètres du Worker avec l’origine exacte de ton site (par exemple `https://ton-domaine.com`). Pour plusieurs sites, sépare les origines par des virgules. Le Worker refuse les autres origines ; il n’utilise plus le joker `*`.
+
+## Sécurité
+- Ne committe jamais `.env`. Le dépôt fournit `.env.example` comme modèle sans vraies clés.
+- La suppression d’un fichier dans le dernier commit ne l’efface pas des anciens commits Git. Si un secret était présent dans l’ancien `.env`, révoque-le et génère-en un nouveau chez le fournisseur concerné.
+- Les clés privées (Anthropic, service role Supabase, clés de paiement ou jetons Cloudflare) doivent rester uniquement dans les variables d’environnement du serveur ou du Worker.
