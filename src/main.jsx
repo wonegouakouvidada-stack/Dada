@@ -41,9 +41,13 @@ function App() {
     e.preventDefault(); const text=question.trim(); if(!text||!session)return;
     setQuestion(''); setError(''); const prior=[...messages,{role:'user',content:text}]; setMessages(prior); setSending(true);
     try{
-      const api=import.meta.env.VITE_API_URL||'http://localhost:8000';
-      const res=await fetch(`${api}/api/ai/chat`,{method:'POST',headers:{'Content-Type':'application/json','Authorization':`Bearer ${session.access_token}`},body:JSON.stringify({message:text,language:lang})});
-      const data=await res.json(); if(!res.ok)throw new Error(data.detail||t.error);
+      const configuredApi=import.meta.env.VITE_API_URL;
+      if(!configuredApi) throw new Error(lang==='fr'?'L’adresse de l’API n’est pas configurée.':'The API address is not configured.');
+      const api=configuredApi.replace(/\\/+$/,'');
+      const res=await fetch(`${api}/api/ai/chat`,{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json','Authorization':`Bearer ${session.access_token}`},body:JSON.stringify({message:text,language:lang})});
+      const data=await res.json().catch(()=>({}));
+      if(!res.ok)throw new Error(data.detail||data.error||t.error);
+      if(typeof data.reply!=='string')throw new Error(t.error);
       setMessages([...prior,{role:'assistant',content:data.reply}]);
     }catch(err){setError(err.message||t.error);}finally{setSending(false);}
   }
