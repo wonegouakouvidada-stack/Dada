@@ -7,6 +7,12 @@ on:
       - main
     paths:
       - package.json
+      - package-lock.json
+      - index.html
+      - vite.config.js
+      - src/**
+      - cloudflare/**
+      - supabase/migrations/**
       - .github/workflows/generate-package-lock.yml
   workflow_dispatch:
 
