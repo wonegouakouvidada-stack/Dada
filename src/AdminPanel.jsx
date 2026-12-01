@@ -3,13 +3,13 @@ import { supabase } from './supabase';
 
 export default function AdminPanel({ lang='fr' }) {
   const fr=lang==='fr';
-  const [data,setData]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
+  const [data,setData]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[allowed,setAllowed]=useState(true);
   const [prices,setPrices]=useState({premium_monthly:{amount:'',currency:'XOF'},premium_yearly:{amount:'',currency:'XOF'}});
   const [email,setEmail]=useState(''),[plan,setPlan]=useState('premium_monthly'),[provider,setProvider]=useState('whatsapp');
   const load=useCallback(async()=>{
     setBusy(true);setError('');
     const {data,error}=await supabase.rpc('admin_dashboard');
-    if(error){setError(error.message);setData(null)}
+    if(error){setData(null);if(error.code==='42501'||/administrateur|permission denied/i.test(error.message||'')){setAllowed(false);setError('')}else setError(error.message)}
     else {
       setData(data);
       const next={};
@@ -34,6 +34,7 @@ export default function AdminPanel({ lang='fr' }) {
     if(error){setError(error.message);return}
     setNotice((fr?'Abonnement activé pour ':'Subscription activated for ')+data.email);setEmail('');await load();
   }
+  if(!allowed)return null;
   return <section className="admin-panel">
     <div className="admin-head"><div><p className="eyebrow">DADA WORLD · ADMIN</p><h2>{fr?'Administration':'Administration'}</h2><p>{fr?'Gestion des offres, des membres et des paiements confirmés.':'Manage plans, members and confirmed payments.'}</p></div><button className="files-refresh" onClick={load} disabled={busy}>{fr?'Actualiser':'Refresh'}</button></div>
     {error&&<p className="error">{error}</p>}{notice&&<p className="admin-notice">{notice}</p>}
