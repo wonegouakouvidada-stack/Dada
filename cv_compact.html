@@ -1,0 +1,10 @@
+<html><head><style>
+@page{size:A4;margin:12mm} body{font-family:'DejaVu Sans',sans-serif;font-size:9.5pt;color:#111;line-height:1.35}
+h1{margin:0;font-size:18pt} h2{font-size:10pt;background:#eee;padding:2pt 4pt;margin:10pt 0 4pt} ul{margin:2pt 0 6pt 14pt;padding:0} p{margin:2pt 0}
+</style></head><body>
+<h1>{{ d.get('name','') }}</h1><div>{{ d.get('title','') }} · {{ d.get('email','') }} · {{ d.get('phone','') }}</div>
+<h2>PROFIL</h2><p>{{ d.get('summary','') }}</p>
+<h2>EXPÉRIENCES</h2>
+{% for e in d.get('experiences',[]) %}<p><b>{{ e.role }}</b>, {{ e.company }} — {{ e.period }}</p>
+<ul>{% for b in e.get('bullets',[]) %}<li>{{ b }}</li>{% endfor %}</ul>{% endfor %}
+</body></html>
