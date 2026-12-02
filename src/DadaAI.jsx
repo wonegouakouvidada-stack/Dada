@@ -181,6 +181,7 @@ export default function DadaAI({ session, lang = 'fr' }) {
     save(blob,name);
   }
   const [prompt, setPrompt] = useState('');
+  const [toolsOpen, setToolsOpen] = useState(false);
   const [files, setFiles] = useState([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -416,7 +417,15 @@ export default function DadaAI({ session, lang = 'fr' }) {
         {conversationList.filter(c=>c.id!==conversationId).map(c=><option key={c.id} value={c.id}>{c.title || (lang==='fr'?'Discussion':'Chat')}</option>)}
       </select>
     </div>
-    <div className="agent-actions">{t.actions.map((x,i)=><button key={x} type="button" onClick={() => setPrompt(x)}>{x}</button>)}</div>
+    <div className="agent-tools-menu">
+      <button className="agent-tools-toggle" type="button" aria-expanded={toolsOpen} aria-haspopup="true" onClick={() => setToolsOpen(open => !open)}>
+        <span>☷</span> {lang==='fr'?'Outils':'Tools'} <span className="agent-tools-chevron">{toolsOpen?'▴':'▾'}</span>
+      </button>
+      {toolsOpen && <div className="agent-tools-dropdown" role="menu">
+        <div className="agent-tools-dropdown-title">{lang==='fr'?'Que voulez-vous faire ?':'What would you like to do?'}</div>
+        {t.actions.map((x,i)=><button key={x} type="button" role="menuitem" onClick={() => { setPrompt(x); setToolsOpen(false); }}>{x}</button>)}
+      </div>}
+    </div>
     <div className="chat agent-chat">
       {messages.length === 0 && <div className="bubble assistant-bubble">{t.welcome}</div>}
       {messages.map((m,i)=><div key={i} className={'agent-message ' + (m.role === 'user' ? 'user-message' : '')}>
