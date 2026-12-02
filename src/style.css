@@ -297,3 +297,5 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
 .history-chat-copy strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .history-chat-copy small{opacity:.7;font-size:.78rem}
 .history-chat-arrow{font-size:1.5rem;opacity:.7}
+
+.agent-download-link{display:inline-flex;align-items:center;gap:8px;color:#5424a6;font-weight:700;text-decoration:none;padding:4px 2px}.agent-download-link:hover{text-decoration:underline}
