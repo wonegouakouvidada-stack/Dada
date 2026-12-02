@@ -115,7 +115,14 @@ function pageIndexes(spec, total) {
 export default function DadaAI({ session, lang = 'fr', conversationToOpen = null, onConversationOpened }) {
   const t = words[lang] || words.fr;
   const [messages, setMessages] = useState([]);
-  const [conversationId, setConversationId] = useState(() => crypto.randomUUID());
+  const activeConversationKey = session?.user?.id ? 'dada-world-active-conversation:' + session.user.id : null;
+  const [conversationId, setConversationId] = useState(() => {
+    try {
+      const saved = session?.user?.id && localStorage.getItem('dada-world-active-conversation:' + session.user.id);
+      return saved || crypto.randomUUID();
+    } catch { return crypto.randomUUID(); }
+  });
+  const initialConversationLoaded = useRef(false);
   const [conversationList, setConversationList] = useState([]);
   const conversationApi = (import.meta.env.VITE_FILES_API_URL || 'https://dada-world-api.dada-world.workers.dev').replace(/\/+$/, '');
   useEffect(() => {
@@ -144,10 +151,38 @@ export default function DadaAI({ session, lang = 'fr', conversationToOpen = null
       return true;
     } catch (error) { setError(error.message || 'Impossible d’ouvrir cette conversation.'); return false; }
   }
-  function newConversation() { setConversationId(crypto.randomUUID()); setMessages([]); setGeneratedFiles([]); setLastResult(''); setError(''); }
-  useEffect(()=>{
-    if(conversationToOpen){openConversation(conversationToOpen).then(opened=>{if(opened)onConversationOpened?.();});}
-  },[conversationToOpen]);
+  function newConversation() {
+    const nextId = crypto.randomUUID();
+    setConversationId(nextId);
+    setMessages([]);
+    setGeneratedFiles([]);
+    setLastResult('');
+    setError('');
+    if (activeConversationKey) {
+      try { localStorage.setItem(activeConversationKey, nextId); } catch (storageError) { console.warn('Conversation active non mémorisée sur cet appareil.', storageError); }
+    }
+  }
+  useEffect(() => {
+    if (!conversationId || !activeConversationKey) return;
+    try { localStorage.setItem(activeConversationKey, conversationId); }
+    catch (storageError) { console.warn('Impossible de mémoriser la conversation active.', storageError); }
+  }, [conversationId, activeConversationKey]);
+  useEffect(() => {
+    if (!session?.access_token || initialConversationLoaded.current) return;
+    initialConversationLoaded.current = true;
+    let targetId = conversationToOpen;
+    if (!targetId && activeConversationKey) {
+      try { targetId = localStorage.getItem(activeConversationKey); } catch {}
+    }
+    if (targetId) {
+      openConversation(targetId).then(opened => {
+        if (opened) onConversationOpened?.();
+        else if (activeConversationKey) {
+          try { localStorage.removeItem(activeConversationKey); } catch {}
+        }
+      });
+    }
+  }, [session?.access_token, session?.user?.id, conversationToOpen]);
   async function persistConversation(nextMessages) {
     if (!session?.access_token) return;
     try {
