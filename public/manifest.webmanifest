@@ -12,7 +12,7 @@
   "theme_color": "#281052",
   "icons": [
     {
-      "src": "/dada-world-logo.png",
+      "src": "/dada-world-logo.png?v=7",
       "sizes": "1238x1238",
       "type": "image/png",
       "purpose": "any"
