@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { PDFDocument } from 'pdf-lib';
+import { PDFDocument, StandardFonts } from 'pdf-lib';
 import * as pdfjsLib from 'pdfjs-dist';
 import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import mammoth from 'mammoth';
@@ -422,6 +422,19 @@ export default function DadaAI({ session, lang = 'fr', conversationToOpen = null
           else if (first.type.startsWith('text/') || /\.(txt|csv)$/i.test(first.name)) docText = await first.text();
         }
         reply = await askAI(text || (lang === 'fr' ? 'Analyse ce fichier et explique son contenu.' : 'Analyze this file and explain its contents.'), docText);
+      }
+      const requestedFormat = /\bpdf\b/i.test(text) ? 'pdf' : (/\b(word|docx|document word)\b/i.test(text) ? 'docx' : null);
+      if (requestedFormat && !generatedFiles.length && !attached.length) {
+        if (requestedFormat === 'docx') {
+          const doc = new Document({ sections: [{ children: reply.split(/\n/).map(line => new Paragraph(line)) }] });
+          await saveResult(await Packer.toBlob(doc), 'dada-ai-document.docx');
+        } else {
+          const pdf = await PDFDocument.create(); const font = await pdf.embedFont(StandardFonts.Helvetica);
+          let page = pdf.addPage(); let y = page.getHeight() - 48; const margin = 48, size = 11, lineHeight = 16, maxWidth = page.getWidth() - 96;
+          const safe = String(reply).normalize('NFKD').replace(/[^\x20-\x7E\n]/g, '?');
+          for (const paragraph of safe.split(/\r?\n/)) { let line = ''; for (const word of paragraph.split(/\s+/).filter(Boolean)) { const candidate = line ? line + ' ' + word : word; if (font.widthOfTextAtSize(candidate, size) > maxWidth && line) { if (y < margin + lineHeight) { page = pdf.addPage(); y = page.getHeight() - margin; } page.drawText(line, { x: margin, y, size, font }); y -= lineHeight; line = word; } else line = candidate; } if (line) { if (y < margin + lineHeight) { page = pdf.addPage(); y = page.getHeight() - margin; } page.drawText(line, { x: margin, y, size, font }); y -= lineHeight; } }
+          await saveResult(new Blob([await pdf.save()], { type: 'application/pdf' }), 'dada-ai-document.pdf');
+        }
       }
       const completedMessages = [...currentMessages, { role: 'assistant', text: reply }];
       setMessages(completedMessages);
