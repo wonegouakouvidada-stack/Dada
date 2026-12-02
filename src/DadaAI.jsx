@@ -133,6 +133,7 @@ export default function DadaAI({ session, lang = 'fr', conversationToOpen = null
         const available = data.conversations || [];
         if (!list.ok) return;
         if (active) setConversationList(available);
+        if (conversationToOpen) return;
         const latest = available[0];
         if (!latest) return;
         const response = await fetch(conversationApi + '/api/conversations/' + latest.id, { headers: { Authorization: 'Bearer ' + session.access_token } });
@@ -142,7 +143,7 @@ export default function DadaAI({ session, lang = 'fr', conversationToOpen = null
       } catch (error) { console.warn('Impossible de charger les conversations R2:', error); }
     })();
     return () => { active = false; };
-  }, [session?.access_token]);
+  }, [session?.access_token, conversationToOpen]);
   async function openConversation(id) {
     if (!id) return;
     try {
@@ -150,11 +151,12 @@ export default function DadaAI({ session, lang = 'fr', conversationToOpen = null
       if (!response.ok) throw new Error('Conversation indisponible');
       const saved = await response.json();
       setConversationId(id); setMessages(saved.messages || []); setLastResult(''); setError('');
-    } catch (error) { setError(error.message || 'Impossible d’ouvrir cette conversation.'); }
+      return true;
+    } catch (error) { setError(error.message || 'Impossible d’ouvrir cette conversation.'); return false; }
   }
   function newConversation() { setConversationId(crypto.randomUUID()); setMessages([]); setLastResult(''); setError(''); }
   useEffect(()=>{
-    if(conversationToOpen){openConversation(conversationToOpen).then(()=>onConversationOpened?.());}
+    if(conversationToOpen){openConversation(conversationToOpen).then(opened=>{if(opened)onConversationOpened?.();});}
   },[conversationToOpen]);
   async function persistConversation(nextMessages) {
     if (!session?.access_token) return;
