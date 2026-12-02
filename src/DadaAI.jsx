@@ -117,7 +117,7 @@ function pageIndexes(spec, total) {
   return [...out].sort((a,b) => a-b);
 }
 
-export default function DadaAI({ session, lang = 'fr' }) {
+export default function DadaAI({ session, lang = 'fr', conversationToOpen = null, onConversationOpened }) {
   const t = words[lang] || words.fr;
   const [messages, setMessages] = useState([]);
   const [conversationId, setConversationId] = useState(() => crypto.randomUUID());
@@ -153,6 +153,9 @@ export default function DadaAI({ session, lang = 'fr' }) {
     } catch (error) { setError(error.message || 'Impossible d’ouvrir cette conversation.'); }
   }
   function newConversation() { setConversationId(crypto.randomUUID()); setMessages([]); setLastResult(''); setError(''); }
+  useEffect(()=>{
+    if(conversationToOpen){openConversation(conversationToOpen).then(()=>onConversationOpened?.());}
+  },[conversationToOpen]);
   async function persistConversation(nextMessages) {
     if (!session?.access_token) return;
     try {
