@@ -42,11 +42,6 @@ const words = {
   }
 };
 
-const save = (blob, name) => {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a'); a.href = url; a.download = name; a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1500);
-};
 const stem = name => name.replace(/\.[^.]+$/, '');
 const matches = (s, patterns) => patterns.some(p => p.test(s));
 
@@ -215,7 +210,7 @@ export default function DadaAI({ session, lang = 'fr', conversationToOpen = null
         pages.forEach(p => merged.addPage(p));
       }
       await saveResult(new Blob([await merged.save({ useObjectStreams: true })], { type: 'application/pdf' }), 'dada-world-fusion.pdf');
-      return lang === 'fr' ? 'J’ai fusionné les ' + pdfs.length + ' PDF. Le fichier fusionné a été téléchargé.' : 'I merged ' + pdfs.length + ' PDFs. The merged file has been downloaded.';
+      return lang === 'fr' ? 'J’ai fusionné les ' + pdfs.length + ' PDF. Le fichier fusionné est prêt.' : 'I merged ' + pdfs.length + ' PDFs. The merged file is ready.';
     }
     if (wantsSplit) {
       if (pdfs.length !== 1) throw new Error(t.needFile + ' (un seul PDF)');
@@ -227,7 +222,7 @@ export default function DadaAI({ session, lang = 'fr', conversationToOpen = null
       const pages = await out.copyPages(source, pageIndexes(spec, source.getPageCount()));
       pages.forEach(p => out.addPage(p));
       await saveResult(new Blob([await out.save()], { type: 'application/pdf' }), stem(pdfs[0].name) + '-extrait.pdf');
-      return lang === 'fr' ? 'J’ai extrait les pages ' + spec + ' et téléchargé le nouveau PDF.' : 'I extracted pages ' + spec + ' and downloaded the new PDF.';
+      return lang === 'fr' ? 'J’ai extrait les pages ' + spec + ' et le nouveau PDF est prêt.' : 'I extracted pages ' + spec + ' and the new PDF is ready.';
     }
     if (wantsWord) {
       if (pdfs.length !== 1) throw new Error(t.needFile + ' (un seul PDF)');
@@ -358,7 +353,7 @@ export default function DadaAI({ session, lang = 'fr', conversationToOpen = null
         await saveResult(zipBlob, 'dada-images-modifiees.zip');
       }
       const detail = dimensionMatch ? dimensionMatch[1] + '×' + dimensionMatch[2] : (matches(lower, [/compress/, /compresser/]) ? 'compression' : 'modification');
-      return lang === 'fr' ? 'J’ai traité ' + images.length + ' image(s) : ' + detail + ', format ' + format.toUpperCase() + (rotation ? ', rotation ' + rotation + '°' : '') + '. Les fichiers sont téléchargés.' : 'Processed ' + images.length + ' image(s): ' + detail + ', ' + format.toUpperCase() + ' format' + (rotation ? ', rotated ' + rotation + '°' : '') + '. Files downloaded.';
+      return lang === 'fr' ? 'J’ai traité ' + images.length + ' image(s) : ' + detail + ', format ' + format.toUpperCase() + (rotation ? ', rotation ' + rotation + '°' : '') + '. Les fichiers sont prêts dans la conversation.' : 'Processed ' + images.length + ' image(s): ' + detail + ', ' + format.toUpperCase() + ' format' + (rotation ? ', rotated ' + rotation + '°' : '') + '. Files are ready in the conversation.';
     }
     if (wantsSummary && attached.length) {
       const parts = [];
@@ -471,7 +466,7 @@ export default function DadaAI({ session, lang = 'fr', conversationToOpen = null
     </div>
 
     <form className="chat-form agent-form" onSubmit={send}>
-      <input className="agent-file-input" ref={picker} type="file" multiple accept=".zip,.pdf,.doc,.docx,.txt,.rtf,.csv,.jpg,.jpeg,.png,.webp,.gif,.bmp,.tif,.tiff,.mp4,.mov,.webm,.mp3,.wav,.m4a,application/zip,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/csv,image/*,audio/*,video/*" onChange={e=>{const selected=Array.from(e.currentTarget.files||[]);if(selected.length){setError('');setFiles(old=>[...old,...selected].slice(0,10));}e.currentTarget.value='';}} />
+      <input className="agent-file-input" ref={picker} type="file" multiple accept=".zip,.pdf,.doc,.docx,.txt,.rtf,.csv,.jpg,.jpeg,.png,.webp,.gif,.bmp,.tif,.tiff,.mp4,.mov,.webm,.mp3,.wav,.m4a,application/zip,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/csv,image/*,audio/*,video/*" onChange={e=>{const input=e.target;try{const selected=Array.from(input.files||[]);input.value='';if(selected.length){setError('');setFiles(old=>[...old,...selected].slice(0,10));}}catch(err){setError(lang==='fr'?'Impossible de joindre ce fichier. Essayez un PDF, JPG ou PNG.':'Could not attach this file. Try a PDF, JPG or PNG.');}}} />
       <button className="agent-attach" type="button" aria-label={t.attach} title={t.attach} onClick={()=>picker.current?.click()}><span aria-hidden="true">＋</span></button>
       <textarea className="agent-input" value={prompt} onChange={e=>setPrompt(e.target.value)} placeholder={lang==='fr'?'Message à Dada AI':'Message Dada AI'} rows={1} />
       <button className="send agent-send" type="submit" aria-label={t.send} title={t.send} disabled={busy || (!prompt.trim() && !files.length)}><span aria-hidden="true">↑</span></button>
