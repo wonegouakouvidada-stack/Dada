@@ -142,12 +142,17 @@ export default function DadaAI({ session, lang = 'fr', conversationToOpen = null
     return () => { active = false; };
   }, [session?.access_token]);
   async function openConversation(id) {
-    if (!id) return;
+    if (!id || !session?.access_token) return false;
     try {
-      const response = await fetch(conversationApi + '/api/conversations/' + id, { headers: { Authorization: 'Bearer ' + session.access_token } });
-      if (!response.ok) throw new Error('Conversation indisponible');
-      const saved = await response.json();
-      setConversationId(id); setMessages(saved.messages || []); setLastResult(''); setError('');
+      const response = await fetch(conversationApi + '/api/conversations/' + id, {
+        headers: { Authorization: 'Bearer ' + session.access_token }, cache: 'no-store'
+      });
+      const saved = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(saved.error || 'Conversation indisponible (' + response.status + ').');
+      if (!Array.isArray(saved.messages)) throw new Error('Le contenu de cette discussion est invalide.');
+      setConversationId(id);
+      if (activeConversationKey) { try { localStorage.setItem(activeConversationKey, id); } catch {} }
+      setMessages(saved.messages); setLastResult(''); setError('');
       return true;
     } catch (error) { setError(error.message || 'Impossible d’ouvrir cette conversation.'); return false; }
   }
@@ -177,9 +182,7 @@ export default function DadaAI({ session, lang = 'fr', conversationToOpen = null
     if (targetId) {
       openConversation(targetId).then(opened => {
         if (opened) onConversationOpened?.();
-        else if (activeConversationKey) {
-          try { localStorage.removeItem(activeConversationKey); } catch {}
-        }
+        // Do not erase the active ID after a temporary network/auth failure.
       });
     }
   }, [session?.access_token, session?.user?.id, conversationToOpen]);
@@ -459,6 +462,8 @@ export default function DadaAI({ session, lang = 'fr', conversationToOpen = null
     const userMessage = { role: 'user', text, files: attached.map(f => f.name) };
     const currentMessages = [...messages, userMessage];
     setMessages(currentMessages);
+    // Archive the user's message before AI processing to protect it from refreshes.
+    await persistConversation(currentMessages);
     try {
       try {
         await logActivity(session?.user?.id, 'ai_request', lang === 'fr' ? 'Message envoyé à Dada AI' : 'Message sent to Dada AI', attached.length ? attached.length + ' pièce(s) jointe(s)' : '');
