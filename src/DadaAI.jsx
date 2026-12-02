@@ -454,11 +454,9 @@ export default function DadaAI({ session, lang = 'fr' }) {
     {lastResult && <button className="agent-export" type="button" onClick={exportWord}>{t.download}</button>}
     <form className="chat-form agent-form" onSubmit={send}>
       <input className="agent-file-input" ref={picker} type="file" multiple accept=".zip,.pdf,.doc,.docx,.txt,.rtf,.csv,.jpg,.jpeg,.png,.webp,.gif,.bmp,.tif,.tiff,.mp4,.mov,.webm,.mp3,.wav,.m4a,application/zip,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/csv,image/*,audio/*,video/*" onChange={e=>{setFiles(old=>[...old,...Array.from(e.target.files || [])]);e.target.value='';}} />
-      <button className="agent-attach" type="button" aria-label={t.attach} title={t.attach} onClick={()=>picker.current?.click()}>+</button>
-      <div className="agent-compose">
-        <textarea value={prompt} onChange={e=>setPrompt(e.target.value)} placeholder={lang==='fr'?'Écrivez votre message à Dada AI…':'Message Dada AI…'} rows={1} />
-        <button className="send agent-send" type="submit" aria-label={t.send} title={t.send} disabled={busy || (!prompt.trim() && !files.length)}>↑</button>
-      </div>
+      <button className="agent-attach" type="button" aria-label={t.attach} title={t.attach} onClick={()=>picker.current?.click()}><span aria-hidden="true">＋</span></button>
+      <textarea className="agent-input" value={prompt} onChange={e=>setPrompt(e.target.value)} placeholder={lang==='fr'?'Message à Dada AI':'Message Dada AI'} rows={1} />
+      <button className="send agent-send" type="submit" aria-label={t.send} title={t.send} disabled={busy || (!prompt.trim() && !files.length)}><span aria-hidden="true">↑</span></button>
     </form>
     {files.length > 0 && <div className="agent-pending">{files.map((f,i)=><span key={i}>{f} <button type="button" onClick={()=>setFiles(old=>old.filter((_,j)=>j!==i))}>×</button></span>)}</div>}
     {error && <p className="error">{error}</p>}
