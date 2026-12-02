@@ -406,7 +406,7 @@ export default function DadaAI({ session, lang = 'fr' }) {
     await saveResult(await Packer.toBlob(doc), 'dada-ai-resultat.docx');
   }
 
-  return <section className="assistant agent-assistant">
+  return <section id="ai" className="assistant agent-assistant">
     <div className="assistant-head"><div className="avatar">✦</div><div><h2>Dada AI</h2><p>{t.sub}</p></div><span className="online" /></div>
     <div className="agent-heading"><h2>{t.title}</h2><p>{t.sub}</p></div>
     <div className="agent-actions" style={{display:'flex',gap:8,alignItems:'center',flexWrap:'wrap'}}>
