@@ -54,7 +54,7 @@ export default function FileManager({ session, lang='fr' }) {
     try{const r=await fetch(API+'/api/files/'+file.id,{method:'DELETE',headers});const d=await r.json();if(!r.ok)throw new Error(d.error||t.failed);await logActivity(session?.user?.id,'file_delete',lang==='fr'?'Fichier supprimé':'File deleted',file.original_name);await load()}catch(e){setMessage(e.message||t.failed)}
   }
   const percent=quota?Math.min(100,quota.used_bytes/quota.quota_bytes*100):0;
-  return <section className="files-panel">
+  return <section id="files" className="files-panel">
     <div className="files-head"><div><p className="eyebrow">DADA WORLD</p><h2>{t.title}</h2><p>{t.desc}</p></div><button className="files-refresh" onClick={load}>{t.refresh}</button></div>
     <div className="storage-meter"><div className="storage-label"><strong>{t.used}</strong><span>{quota?sizeText(quota.used_bytes)+' / '+sizeText(quota.quota_bytes):t.loading} · {quota?.plan==='premium'?t.premium:t.free}</span></div><div className="meter-track"><span style={{width:percent+'%'}}/></div></div>
     <div className="files-actions"><input ref={input} type="file" accept=".zip,.pdf,.doc,.docx,.txt,.csv,.rtf,.jpg,.jpeg,.png,.webp,.gif,.bmp,.tif,.tiff,.mp4,.mov,.webm,.mp3,.wav,.m4a" onChange={e=>upload(e.target.files?.[0])}/><button className="files-upload" disabled={busy} onClick={()=>input.current?.click()}>{busy?t.uploading:t.upload}</button><small>{t.allowed}</small></div>
