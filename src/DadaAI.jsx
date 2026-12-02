@@ -124,7 +124,7 @@ export default function DadaAI({ session, lang = 'fr', conversationToOpen = null
   });
   const loadedConversationId = useRef(null);
   const [conversationList, setConversationList] = useState([]);
-  const conversationApi = (import.meta.env.VITE_FILES_API_URL || 'https://dada-world-api.dada-world.workers.dev').replace(/\/+$/, '');
+  const conversationApi = ''; // Same-origin Pages Function proxies requests to the Cloudflare Worker.
   useEffect(() => {
     let active = true;
     (async () => {
