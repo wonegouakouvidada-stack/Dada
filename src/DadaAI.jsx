@@ -365,6 +365,17 @@ export default function DadaAI({ session, lang = 'fr', conversationToOpen = null
       const detail = dimensionMatch ? dimensionMatch[1] + '×' + dimensionMatch[2] : (matches(lower, [/compress/, /compresser/]) ? 'compression' : 'modification');
       return lang === 'fr' ? 'J’ai traité ' + images.length + ' image(s) : ' + detail + ', format ' + format.toUpperCase() + (rotation ? ', rotation ' + rotation + '°' : '') + '. Les fichiers sont prêts dans la conversation.' : 'Processed ' + images.length + ' image(s): ' + detail + ', ' + format.toUpperCase() + ' format' + (rotation ? ', rotated ' + rotation + '°' : '') + '. Files are ready in the conversation.';
     }
+    if (wantsSummary && images.length) {
+      const imageFile = images[0];
+      if (imageFile.size > 6 * 1024 * 1024) throw new Error(lang === 'fr' ? 'Cette image dépasse 6 Mo. Réduisez sa taille avant de demander son analyse.' : 'This image is larger than 6 MB. Please resize it before analysis.');
+      const imageData = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ''));
+        reader.onerror = () => reject(new Error(lang === 'fr' ? 'Impossible de lire cette image.' : 'Unable to read this image.'));
+        reader.readAsDataURL(imageFile);
+      });
+      return await askAI(instruction || (lang === 'fr' ? 'Décris et analyse cette image.' : 'Describe and analyze this image.'), '', imageData);
+    }
     if (wantsSummary && attached.length) {
       const parts = [];
       for (const file of attached) {
@@ -385,13 +396,13 @@ export default function DadaAI({ session, lang = 'fr', conversationToOpen = null
     return null;
   }
 
-  async function askAI(instruction, documentText = '') {
+  async function askAI(instruction, documentText = '', imageData = '') {
     if (!session?.access_token) throw new Error(lang === 'fr' ? 'Connectez-vous pour utiliser le résumé et la correction intelligents.' : 'Please sign in to use AI summarization and proofreading.');
     const api = (import.meta.env.VITE_API_URL || window.location.origin).replace(/\/+$/, '');
     const response = await fetch(api + '/api/ai/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.access_token },
-      body: JSON.stringify({ message: instruction, documentText: documentText.slice(0, 18000), language: lang })
+      body: JSON.stringify({ message: instruction, documentText: documentText.slice(0, 18000), imageData, language: lang })
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.error || data.detail || t.noAi);
@@ -440,7 +451,18 @@ export default function DadaAI({ session, lang = 'fr', conversationToOpen = null
           else if (first.name.toLowerCase().endsWith('.docx')) docText = (await mammoth.extractRawText({ arrayBuffer: await first.arrayBuffer() })).value;
           else if ((first.type || '').startsWith('text/') || /\.(txt|csv)$/i.test(first.name)) docText = await first.text();
         }
-        reply = await askAI(text || (lang === 'fr' ? 'Analyse ce fichier et explique son contenu.' : 'Analyze this file and explain its contents.'), docText);
+        const imageFile = attached.find(file => (file.type || '').startsWith('image/') || /\.(png|jpe?g|webp|gif)$/i.test(file.name));
+        let imageData = '';
+        if (imageFile) {
+          if (imageFile.size > 6 * 1024 * 1024) throw new Error(lang === 'fr' ? 'Cette image dépasse 6 Mo. Réduisez sa taille avant de demander son analyse.' : 'This image is larger than 6 MB. Please resize it before analysis.');
+          imageData = await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(String(reader.result || ''));
+            reader.onerror = () => reject(new Error(lang === 'fr' ? 'Impossible de lire cette image.' : 'Unable to read this image.'));
+            reader.readAsDataURL(imageFile);
+          });
+        }
+        reply = await askAI(text || (lang === 'fr' ? 'Analyse ce fichier et explique son contenu.' : 'Analyze this file and explain its contents.'), docText, imageData);
       }
       const asksToCreateFile = /\b(crée|créer|génère|générer|prépare|préparer|fais|faire|donne|envoyer|envoie|télécharger|télécharge|exporte|exporter|convertis|convertir|mets)\b/i.test(text) || /\ben\s+(pdf|word)\b/i.test(text);
       const requestedFormat = asksToCreateFile && /\b(pdf)\b/i.test(text) ? 'pdf' : (asksToCreateFile && /\b(word|docx|document word)\b/i.test(text) ? 'docx' : null);
