@@ -23,6 +23,7 @@ export default function ActivityHistory({ session, lang='fr', onOpenConversation
   const [items,setItems] = useState([]);
   const [conversations,setConversations] = useState([]);
   const [conversationsLoading,setConversationsLoading] = useState(true);
+  const [conversationError,setConversationError] = useState('');
   const conversationApi = (import.meta.env.VITE_FILES_API_URL || 'https://dada-world-api.dada-world.workers.dev').replace(/\/+$/, '');
   const [loading,setLoading] = useState(true);
   const [error,setError] = useState('');
@@ -40,15 +41,28 @@ export default function ActivityHistory({ session, lang='fr', onOpenConversation
   useEffect(()=>{load()},[load]);
   useEffect(()=>{
     let active=true;
+    setConversationsLoading(true);
+    setConversationError('');
     (async()=>{
       if(!session?.access_token){setConversationsLoading(false);return;}
-      try{
-        const response=await fetch(conversationApi+'/api/conversations',{headers:{Authorization:'Bearer '+session.access_token}});
-        const data=await response.json().catch(()=>({}));
-        if(!response.ok) throw new Error(data.error||'Impossible de charger les conversations.');
-        if(active) setConversations(data.conversations||[]);
-      }catch(error){if(active) setError(error.message||'Impossible de charger les conversations.');}
-      finally{if(active)setConversationsLoading(false);}
+      let lastError=null;
+      for(let attempt=0;attempt<3 && active;attempt++){
+        try{
+          const response=await fetch(conversationApi+'/api/conversations',{
+            headers:{Authorization:'Bearer '+session.access_token},cache:'no-store'
+          });
+          const data=await response.json().catch(()=>({}));
+          if(!response.ok) throw new Error(data.error||'Chargement impossible ('+response.status+').');
+          if(active){setConversations(data.conversations||[]);setConversationError('');}
+          lastError=null;
+          break;
+        }catch(error){
+          lastError=error;
+          if(attempt<2) await new Promise(resolve=>setTimeout(resolve,700*(attempt+1)));
+        }
+      }
+      if(active && lastError) setConversationError((lastError.message||'Impossible de charger les conversations.')+' Réessayez dans un instant.');
+      if(active) setConversationsLoading(false);
     })();
     return ()=>{active=false};
   },[session?.access_token]);
@@ -64,8 +78,11 @@ export default function ActivityHistory({ session, lang='fr', onOpenConversation
     <div className="history-head"><div><p className="eyebrow">DADA WORLD</p><h2>{fr?'Mon historique':'My history'}</h2><p>{fr?'Retrouvez vos activités récentes sur DADA WORLD.':'Review your recent activity on DADA WORLD.'}</p></div><button className="files-refresh" onClick={load}>{fr?'Actualiser':'Refresh'}</button></div>
     <div className="history-conversations">
       <h3>{fr?'Mes discussions avec Dada AI':'My Dada AI conversations'}</h3>
-      {conversationsLoading?<p className="files-empty">{fr?'Chargement des discussions…':'Loading conversations…'}</p>:!conversations.length?<p className="files-empty">{fr?'Aucune discussion sauvegardée pour le moment.':'No saved conversations yet.'}</p>:
-        <div className="history-conversation-list">{conversations.map(chat=><button type="button" className="history-conversation" key={chat.id} onClick={()=>onOpenConversation?.(chat.id)}>
+      {conversationsLoading?<p className="files-empty">{fr?'Chargement des discussions…':'Loading conversations…'}</p>:conversationError?<p className="error">{conversationError}</p>:!conversations.length?<p className="files-empty">{fr?'Aucune discussion sauvegardée pour le moment.':'No saved conversations yet.'}</p>:
+        <div className="history-conversation-list">{conversations.map(chat=><button type="button" className="history-conversation" key={chat.id} onClick={()=>{
+            try { localStorage.setItem('dada-world-active-conversation:'+session.user.id,chat.id); } catch {}
+            onOpenConversation?.(chat.id);
+          }}>
           <span className="history-chat-icon">✦</span><span className="history-chat-copy"><strong>{chat.title|| (fr?'Nouvelle discussion':'New conversation')}</strong><small>{chat.message_count||0} {fr?'messages':'messages'} · {new Date(chat.updated_at||chat.created_at).toLocaleString(fr?'fr-FR':'en-CA',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})}</small></span><span className="history-chat-arrow">›</span>
         </button>)}</div>}
     </div>
