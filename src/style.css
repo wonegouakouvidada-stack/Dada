@@ -133,3 +133,70 @@
  .agent-assistant .agent-attach{width:38px;height:38px;flex-basis:38px}
  .agent-assistant .agent-send{width:38px;height:38px;flex-basis:38px;padding:0}
 }
+
+/* DADA WORLD — palette unique basée sur le logo (violet profond, violet, or) */
+:root{
+  --brand-purple-deep:#281052;
+  --brand-purple:#5424a6;
+  --brand-purple-bright:#793fe0;
+  --brand-lavender:#b9a1f5;
+  --brand-gold:#d4a52c;
+  --brand-gold-light:#f5d77d;
+  --violet:var(--brand-purple);
+  --violet-deep:var(--brand-purple-deep);
+  --violet-bright:var(--brand-purple-bright);
+  --lavender:var(--brand-lavender);
+  --gold:var(--brand-gold);
+  --gold-light:var(--brand-gold-light);
+  --ink:var(--brand-purple-deep);
+}
+.primary,.files-upload,.tools-action,.admin-price button,.admin-activate button{
+  background:linear-gradient(105deg,var(--brand-purple-deep),var(--brand-purple),var(--brand-purple-bright));
+  color:#fff;border-color:transparent;
+}
+.primary:hover,.files-upload:hover,.tools-action:hover,.admin-price button:hover,.admin-activate button:hover{
+  background:linear-gradient(105deg,var(--brand-purple),var(--brand-purple-bright));
+}
+.send,.agent-assistant .agent-send{
+  background:linear-gradient(135deg,var(--brand-purple),var(--brand-purple-deep));
+  color:#fff;
+}
+.agent-assistant .agent-attach{
+  background:linear-gradient(135deg,#f7f1ff,#eee5fb);
+  color:var(--brand-purple);
+  border:1px solid #d9c9f2;
+}
+.agent-assistant .agent-send:disabled{background:#d8cde9;color:#fff}
+.lang,.files-refresh,.file-row button,.tools-tabs button,.tools-task-grid button,
+.agent-tools-toggle,.mobile-menu-toggle{
+  border-color:#d9c9f2;
+  color:var(--brand-purple-deep);
+}
+.lang:hover,.files-refresh:hover,.file-row button:hover,.agent-tools-toggle:hover{
+  border-color:var(--brand-gold);
+  background:#fff8e8;
+  color:var(--brand-purple-deep);
+}
+.tools-tabs button.active,.tools-task-grid button.selected,
+.workspace-sidebar>button.active{
+  background:#f0e8fb;
+  border-color:var(--brand-purple-bright);
+  color:var(--brand-purple);
+}
+.subscription-whatsapp{
+  background:linear-gradient(105deg,var(--brand-purple-deep),var(--brand-purple),var(--brand-purple-bright));
+  color:#fff;
+}
+.subscription-whatsapp:hover{filter:brightness(1.08)}
+.workspace-sidebar>button.admin-active,.workspace-menu a.admin-link{
+  background:#fff8e8;color:#94620c;border-color:#f0dfb2;
+}
+.history-actions button{
+  color:var(--brand-purple);border-color:#d9c9f2;background:#fff;
+}
+.history-actions button:hover{
+  color:var(--brand-purple-deep);border-color:var(--brand-gold);background:#fff8e8;
+}
+button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{
+  outline:2px solid var(--brand-gold);outline-offset:2px;
+}
