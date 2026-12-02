@@ -415,12 +415,19 @@ export default function DadaAI({ session, lang = 'fr', conversationToOpen = null
       } catch (activityError) {
         console.warn('Historique d’activité indisponible, envoi poursuivi :', activityError);
       }
+      let archiveWarning = '';
       for (const file of attached) {
-        const uploadName = file.name.normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/[^a-zA-Z0-9._ -]/g,'_');
-        const stored = await fetch(conversationApi + '/api/files', { method: 'POST', headers: { Authorization: 'Bearer ' + session.access_token, 'Content-Type': file.type || 'application/octet-stream', 'X-File-Name': uploadName }, body: file });
-        if (!stored.ok) {
-          const issue = await stored.json().catch(() => ({}));
-          throw new Error((lang === 'fr' ? 'Échec de l’envoi de ' : 'Upload failed for ') + file.name + ' (' + stored.status + ') : ' + (issue.error || issue.detail || (lang === 'fr' ? 'Erreur du serveur de stockage.' : 'Storage server error.')));
+        try {
+          const uploadName = file.name.normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/[^a-zA-Z0-9._ -]/g,'_');
+          const stored = await fetch(conversationApi + '/api/files', { method: 'POST', headers: { Authorization: 'Bearer ' + session.access_token, 'Content-Type': file.type || 'application/octet-stream', 'X-File-Name': uploadName }, body: file });
+          if (!stored.ok) {
+            const issue = await stored.json().catch(() => ({}));
+            archiveWarning = (lang === 'fr' ? 'Le fichier n’a pas pu être archivé dans Mes fichiers (' : 'The file could not be saved in My Files (') + stored.status + ') : ' + (issue.error || issue.detail || (lang === 'fr' ? 'erreur de stockage' : 'storage error')) + '. ';
+            console.warn('Archivage R2 indisponible ; traitement IA poursuivi :', file.name, stored.status, issue);
+          }
+        } catch (archiveError) {
+          archiveWarning = lang === 'fr' ? 'Le fichier n’a pas pu être archivé dans Mes fichiers, mais je poursuis son traitement. ' : 'The file could not be saved in My Files, but I will continue processing it. ';
+          console.warn('Archivage R2 indisponible ; traitement IA poursuivi :', file.name, archiveError);
         }
       }
       attached = await expandArchives(attached);
@@ -453,6 +460,7 @@ export default function DadaAI({ session, lang = 'fr', conversationToOpen = null
       setMessages(completedMessages);
       await persistConversation(completedMessages);
       setLastResult(reply);
+      if (archiveWarning) setError(archiveWarning);
     } catch (err) {
       setError(err.message || t.failed);
       const failedMessages = [...currentMessages, { role: 'assistant', text: err.message || t.failed }];
