@@ -466,12 +466,12 @@ export default function DadaAI({ session, lang = 'fr', conversationToOpen = null
     </div>
 
     <form className="chat-form agent-form" onSubmit={send}>
-      <input className="agent-file-input" ref={picker} type="file" multiple accept=".zip,.pdf,.doc,.docx,.txt,.rtf,.csv,.jpg,.jpeg,.png,.webp,.gif,.bmp,.tif,.tiff,.mp4,.mov,.webm,.mp3,.wav,.m4a,application/zip,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/csv,image/*,audio/*,video/*" onChange={e=>{const input=e.target;try{const selected=Array.from(input.files||[]);input.value='';if(selected.length){setError('');setFiles(old=>[...old,...selected].slice(0,10));}}catch(err){setError(lang==='fr'?'Impossible de joindre ce fichier. Essayez un PDF, JPG ou PNG.':'Could not attach this file. Try a PDF, JPG or PNG.');}}} />
-      <button className="agent-attach" type="button" aria-label={t.attach} title={t.attach} onClick={()=>picker.current?.click()}><span aria-hidden="true">＋</span></button>
+      <input className="agent-file-input" ref={picker} type="file" multiple accept=".zip,.pdf,.doc,.docx,.txt,.rtf,.csv,.jpg,.jpeg,.png,.webp,.gif,.bmp,.tif,.tiff,.mp4,.mov,.webm,.mp3,.wav,.m4a,application/zip,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/csv,image/*,audio/*,video/*" onChange={e=>{const selected=Array.from(e.currentTarget.files||[]).filter(file=>file&&typeof file.name==='string');if(selected.length){setError('');setFiles(old=>[...old,...selected].slice(0,10));}}} />
+      <button className="agent-attach" type="button" aria-label={t.attach} title={t.attach} onClick={()=>{if(picker.current)picker.current.value='';picker.current?.click();}}><span aria-hidden="true">＋</span></button>
       <textarea className="agent-input" value={prompt} onChange={e=>setPrompt(e.target.value)} placeholder={lang==='fr'?'Message à Dada AI':'Message Dada AI'} rows={1} />
       <button className="send agent-send" type="submit" aria-label={t.send} title={t.send} disabled={busy || (!prompt.trim() && !files.length)}><span aria-hidden="true">↑</span></button>
     </form>
-    {files.length > 0 && <div className="agent-pending">{files.map((f,i)=><span key={i}>{f} <button type="button" onClick={()=>setFiles(old=>old.filter((_,j)=>j!==i))}>×</button></span>)}</div>}
+    {files.length > 0 && <div className="agent-pending">{files.map((f,i)=><span key={i}>{String(f?.name||'Fichier joint')} <button type="button" aria-label={lang==='fr'?'Retirer le fichier':'Remove file'} onClick={()=>setFiles(old=>old.filter((_,j)=>j!==i))}>×</button></span>)}</div>}
     {error && <p className="error">{error}</p>}
   </section>;
 }
