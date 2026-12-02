@@ -440,6 +440,7 @@ export default function DadaAI({ session, lang = 'fr' }) {
         <span>☷</span> {lang==='fr'?'Outils':'Tools'} <span className="agent-tools-chevron">{toolsOpen?'▴':'▾'}</span>
       </button>
       {toolsOpen && <div className="agent-tools-dropdown" role="menu">
+        <button type="button" role="menuitem" onClick={() => { newConversation(); setToolsOpen(false); }}>✍️ {lang==='fr'?'Nouvelle discussion':'New chat'}</button>
         <div className="agent-tools-dropdown-title">{lang==='fr'?'Que voulez-vous faire ?':'What would you like to do?'}</div>
         {t.actions.map((x,i)=><button key={x} type="button" role="menuitem" onClick={() => { setPrompt(x); setToolsOpen(false); }}>{x}</button>)}
       </div>}
