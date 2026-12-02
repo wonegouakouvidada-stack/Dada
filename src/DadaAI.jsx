@@ -174,9 +174,14 @@ export default function DadaAI({ session, lang = 'fr' }) {
     if (session?.access_token) {
       try {
         const stored = await fetch(conversationApi + '/api/files', { method:'POST', headers:{Authorization:'Bearer '+session.access_token,'Content-Type':mime,'X-File-Name':name}, body:blob });
-        if (!stored.ok) console.warn('Résultat téléchargé mais non archivé dans R2:', (await stored.json().catch(()=>({}))).error || name);
-        else await logActivity(session.user.id,'file_upload',lang==='fr'?'Résultat archivé dans Mes fichiers':'Result saved to My files',name);
-      } catch (error) { console.warn('Résultat téléchargé mais archivage R2 impossible:',error); }
+        if (!stored.ok) {
+          const issue = (await stored.json().catch(()=>({}))).error || name;
+          setError(lang==='fr' ? 'Le fichier a été téléchargé, mais son archivage dans Mes fichiers a échoué : ' + issue : 'The file was downloaded, but saving it to My files failed: ' + issue);
+        } else await logActivity(session.user.id,'file_upload',lang==='fr'?'Résultat archivé dans Mes fichiers':'Result saved to My files',name);
+      } catch (error) {
+        console.warn('Résultat téléchargé mais archivage R2 impossible:',error);
+        setError(lang==='fr' ? 'Le fichier a été téléchargé, mais Mes fichiers n’a pas pu être contacté.' : 'The file was downloaded, but My files could not be reached.');
+      }
     }
     save(blob,name);
   }
