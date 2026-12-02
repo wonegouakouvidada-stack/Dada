@@ -122,7 +122,7 @@ export default function DadaAI({ session, lang = 'fr', conversationToOpen = null
       return saved || crypto.randomUUID();
     } catch { return crypto.randomUUID(); }
   });
-  const initialConversationLoaded = useRef(false);
+  const loadedConversationId = useRef(null);
   const [conversationList, setConversationList] = useState([]);
   const conversationApi = (import.meta.env.VITE_FILES_API_URL || 'https://dada-world-api.dada-world.workers.dev').replace(/\/+$/, '');
   useEffect(() => {
@@ -173,19 +173,18 @@ export default function DadaAI({ session, lang = 'fr', conversationToOpen = null
     catch (storageError) { console.warn('Impossible de mémoriser la conversation active.', storageError); }
   }, [conversationId, activeConversationKey]);
   useEffect(() => {
-    if (!session?.access_token || initialConversationLoaded.current) return;
-    initialConversationLoaded.current = true;
+    if (!session?.access_token) return;
     let targetId = conversationToOpen;
     if (!targetId && activeConversationKey) {
       try { targetId = localStorage.getItem(activeConversationKey); } catch {}
     }
-    if (targetId) {
-      openConversation(targetId).then(opened => {
-        if (opened) onConversationOpened?.();
-        // Do not erase the active ID after a temporary network/auth failure.
-      });
-    }
-  }, [session?.access_token, session?.user?.id, conversationToOpen]);
+    if (!targetId || loadedConversationId.current === targetId) return;
+    loadedConversationId.current = targetId;
+    openConversation(targetId).then(opened => {
+      if (opened) onConversationOpened?.();
+      else if (loadedConversationId.current === targetId) loadedConversationId.current = null;
+    });
+  }, [session?.access_token, session?.user?.id, conversationToOpen, activeConversationKey]);
   async function persistConversation(nextMessages) {
     if (!session?.access_token) return;
     try {
