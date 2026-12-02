@@ -200,3 +200,87 @@
 button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{
   outline:2px solid var(--brand-gold);outline-offset:2px;
 }
+
+
+/* Composer Dada AI — une seule barre intégrée, inspirée de ChatGPT */
+.agent-assistant .agent-form{
+  display:flex;
+  flex-direction:row;
+  align-items:flex-end;
+  gap:10px;
+  width:100%;
+  min-height:66px;
+  padding:9px 12px;
+  border:1px solid #d9c9f2;
+  border-radius:28px;
+  background:#fff;
+  box-shadow:0 2px 10px rgba(40,16,82,.08);
+  transition:border-color .18s,box-shadow .18s;
+}
+.agent-assistant .agent-form:focus-within{
+  border-color:var(--brand-purple-bright);
+  box-shadow:0 0 0 3px rgba(121,63,224,.12),0 3px 14px rgba(40,16,82,.08);
+}
+.agent-assistant .agent-file-input{display:none!important}
+.agent-assistant .agent-attach{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  flex:0 0 38px;
+  width:38px;
+  height:38px;
+  padding:0;
+  margin:0 0 2px;
+  border:0;
+  border-radius:50%;
+  background:#f0e8fb;
+  color:var(--brand-purple);
+  font-size:25px;
+  line-height:1;
+  cursor:pointer;
+}
+.agent-assistant .agent-attach:hover{background:#e7daf9}
+.agent-assistant .agent-input{
+  display:block;
+  flex:1 1 auto;
+  width:100%;
+  min-width:0;
+  min-height:44px;
+  max-height:180px;
+  margin:0;
+  padding:11px 2px;
+  resize:vertical;
+  border:0!important;
+  outline:0!important;
+  box-shadow:none!important;
+  background:transparent!important;
+  color:var(--brand-purple-deep);
+  font:400 15px/1.45 'DM Sans',sans-serif;
+}
+.agent-assistant .agent-input::placeholder{color:#8c829a;opacity:1}
+.agent-assistant .agent-send{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  flex:0 0 38px;
+  width:38px;
+  height:38px;
+  padding:0;
+  margin:0 0 2px;
+  border:0;
+  border-radius:50%;
+  background:var(--brand-purple);
+  color:#fff;
+  font-size:24px;
+  line-height:1;
+  cursor:pointer;
+  box-shadow:none;
+}
+.agent-assistant .agent-send:hover:not(:disabled){background:var(--brand-purple-deep)}
+.agent-assistant .agent-send:disabled{background:#d9c9f2;color:#fff;opacity:1}
+.agent-assistant .agent-pending{padding:8px 4px 0}
+@media(max-width:760px){
+  .agent-assistant .agent-form{gap:8px;min-height:62px;padding:8px 10px}
+  .agent-assistant .agent-attach,.agent-assistant .agent-send{flex-basis:36px;width:36px;height:36px}
+  .agent-assistant .agent-input{min-height:42px;font-size:14px}
+}
