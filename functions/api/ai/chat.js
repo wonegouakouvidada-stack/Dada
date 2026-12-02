@@ -30,8 +30,9 @@ export async function onRequestPost({ request, env }) {
   try { body = await request.json(); } catch { return Response.json({ error: "Invalid JSON" }, { status: 400 }); }
   const message = typeof body.message === "string" ? body.message.trim() : "";
   const documentText = typeof body.documentText === "string" ? body.documentText.slice(0, 18000) : "";
+  const imageData = typeof body.imageData === "string" ? body.imageData : "";
   const language = body.language === "en" ? "en" : "fr";
-  if ((!message && !documentText) || message.length > 4000) {
+  if ((!message && !documentText && !imageData) || message.length > 4000) {
     return Response.json({ error: "A task or document is required" }, { status: 400 });
   }
   if (!env.AI) return Response.json({ error: "Le moteur Workers AI n'est pas attaché à cette version de Pages. Vérifiez le binding AI dans Cloudflare Pages." }, { status: 503 });
@@ -41,12 +42,27 @@ export async function onRequestPost({ request, env }) {
       ? "Tu es Dada AI, l'assistante de travail de DADA WORLD. Tu aides à réaliser les tâches demandées, pas seulement à discuter. Si un texte de document est fourni, travaille uniquement à partir de ce contenu, respecte la demande (résumer, corriger, reformuler, traduire, structurer) et ne prétends jamais avoir modifié le fichier original. Si des informations indispensables manquent pour un CV ou une lettre, demande-les clairement. Réponds en français, de façon professionnelle, claire et honnête."
       : "You are Dada AI, DADA WORLD's task assistant. Help complete the requested work, not just chat. If document text is provided, work from that content and follow the requested task (summarize, proofread, rewrite, translate, structure). Never claim to have modified the original file. Ask clearly for essential missing details for a CV or letter. Reply professionally, clearly and honestly in English.";
     const userContent = [message || (language === "fr" ? "Analyse ce document." : "Analyze this document."), documentText ? "\n\nDOCUMENT TEXT:\n" + documentText : ""].join("");
-    const result = await env.AI.run("@cf/meta/llama-3.1-8b-instruct-fast", {
-      messages: [{ role: "system", content: system }, { role: "user", content: userContent }],
-      max_tokens: 1800,
-      temperature: 0.35
-    });
-    const reply = typeof result?.response === "string" ? result.response : "";
+    let result;
+    if (imageData) {
+      if (!/^data:image\/(png|jpeg|webp|gif);base64,/i.test(imageData) || imageData.length > 8 * 1024 * 1024) return Response.json({ error: "Image invalide ou trop volumineuse pour l’analyse (maximum 6 Mo)." }, { status: 413 });
+      const model = "@cf/meta/llama-3.2-11b-vision-instruct";
+      await env.AI.run(model, { prompt: "agree" });
+      result = await env.AI.run(model, {
+        messages: [
+          { role: "system", content: system },
+          { role: "user", content: [{ type: "text", text: userContent || (language === "fr" ? "Décris et analyse cette image." : "Describe and analyze this image.") }, { type: "image_url", image_url: { url: imageData } }] }
+        ],
+        max_tokens: 1800,
+        temperature: 0.35
+      });
+    } else {
+      result = await env.AI.run("@cf/meta/llama-3.1-8b-instruct-fast", {
+        messages: [{ role: "system", content: system }, { role: "user", content: userContent }],
+        max_tokens: 1800,
+        temperature: 0.35
+      });
+    }
+    const reply = typeof result?.response === "string" ? result.response : (typeof result?.result === "string" ? result.result : "");
     if (!reply) return Response.json({ error: "Le moteur IA n'a retourné aucune réponse." }, { status: 502 });
     return Response.json({ reply });
   } catch (error) {
