@@ -145,6 +145,15 @@ export default function DadaAI({ session, lang = 'fr', conversationToOpen = null
     return () => { active = false; };
   }, [session?.user?.id]);
   useEffect(() => {
+    // Android native wrapper enables FLAG_SECURE for free accounts.
+    try {
+      window.DadaNative?.setScreenProtection?.(!isPremium);
+    } catch (error) {
+      console.warn('Protection Android indisponible :', error);
+    }
+  }, [isPremium]);
+
+  useEffect(() => {
     if (isPremium || !chatRef.current) return;
     const node = chatRef.current;
     const block = event => event.preventDefault();
