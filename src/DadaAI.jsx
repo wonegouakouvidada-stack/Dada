@@ -6,6 +6,7 @@ import mammoth from 'mammoth';
 import JSZip from 'jszip';
 import { Document, Packer, Paragraph } from 'docx';
 import { logActivity } from './ActivityHistory';
+import { supabase } from './supabase';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
@@ -114,7 +115,59 @@ function pageIndexes(spec, total) {
 
 export default function DadaAI({ session, lang = 'fr', conversationToOpen = null, onConversationOpened }) {
   const t = words[lang] || words.fr;
+  const [isPremium, setIsPremium] = useState(false);
+  const chatRef = useRef(null);
   const [messages, setMessages] = useState([]);
+  useEffect(() => {
+    let active = true;
+    setIsPremium(false);
+    if (!session?.user?.id) return () => { active = false; };
+    (async () => {
+      try {
+        const { data, error } = await supabase
+          .from('subscriptions')
+          .select('status,current_period_end,plans!inner(code)')
+          .eq('user_id', session.user.id)
+          .in('status', ['active', 'trialing'])
+          .order('created_at', { ascending: false })
+          .limit(10);
+        if (error) throw error;
+        const premium = (data || []).some(item =>
+          String(item.plans?.code || '').startsWith('premium') &&
+          (!item.current_period_end || new Date(item.current_period_end).getTime() > Date.now())
+        );
+        if (active) setIsPremium(premium);
+      } catch (error) {
+        console.warn('Vérification de l’abonnement impossible : protection gratuite conservée.', error);
+        if (active) setIsPremium(false);
+      }
+    })();
+    return () => { active = false; };
+  }, [session?.user?.id]);
+  useEffect(() => {
+    if (isPremium || !chatRef.current) return;
+    const node = chatRef.current;
+    const block = event => event.preventDefault();
+    const blockKeys = event => {
+      if (!node.contains(event.target)) return;
+      const key = String(event.key || '').toLowerCase();
+      if ((event.ctrlKey || event.metaKey) && ['a', 'c', 'x', 'p', 's'].includes(key)) block(event);
+    };
+    node.addEventListener('copy', block);
+    node.addEventListener('cut', block);
+    node.addEventListener('contextmenu', block);
+    node.addEventListener('selectstart', block);
+    node.addEventListener('dragstart', block);
+    document.addEventListener('keydown', blockKeys, true);
+    return () => {
+      node.removeEventListener('copy', block);
+      node.removeEventListener('cut', block);
+      node.removeEventListener('contextmenu', block);
+      node.removeEventListener('selectstart', block);
+      node.removeEventListener('dragstart', block);
+      document.removeEventListener('keydown', blockKeys, true);
+    };
+  }, [isPremium, messages.length]);
   const activeConversationKey = session?.user?.id ? 'dada-world-active-conversation:' + session.user.id : null;
   const [conversationId, setConversationId] = useState(() => {
     try {
@@ -547,7 +600,8 @@ export default function DadaAI({ session, lang = 'fr', conversationToOpen = null
         {t.actions.map((x,i)=><button key={x} type="button" role="menuitem" onClick={() => { setPrompt(x); setToolsOpen(false); }}>{x}</button>)}
       </div>}
     </div>
-    <div className="chat agent-chat">
+    <div ref={chatRef} className={"chat agent-chat " + (!isPremium ? "free-protected" : "")}>
+      {!isPremium && <span className="free-protection-note">{lang === 'fr' ? 'Résultats protégés — passez à Premium pour profiter librement de vos réponses.' : 'Protected results — upgrade to Premium for full access to your answers.'}</span>}
       {messages.map((m,i)=><div key={i} className={'agent-message ' + (m.role === 'user' ? 'user-message' : '')}>
         <div className={'bubble ' + (m.role === 'user' ? 'user-bubble' : 'assistant-bubble')}>{m.text}</div>
         {m.files?.length > 0 && <small>{t.file}: {m.files.join(', ')}</small>}
