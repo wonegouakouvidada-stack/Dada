@@ -15,7 +15,7 @@ export default function SubscriptionPanel({ lang='fr' }) {
     ? `Bonjour DADA WORLD, je souhaite m'abonner à l'offre ${planLabel}${priceLabel?' ('+priceLabel+')':''}. Merci de confirmer le tarif et les modalités de paiement WhatsApp.`
     : `Hello DADA WORLD, I would like to subscribe to ${planLabel}${priceLabel?' ('+priceLabel+')':''}. Please confirm the price and WhatsApp payment instructions.`;
   const url='https://wa.me/'+PHONE+'?text='+encodeURIComponent(message);
-  return <section className="subscription-panel">
+  return <section id="subscription" className="subscription-panel">
     <div><p className="eyebrow">DADA WORLD</p><h2>{fr?'Choisir un abonnement':'Choose a subscription'}</h2>
       <p>{fr?'Demandez votre abonnement directement à notre équipe sur WhatsApp. Votre accès Premium sera activé après vérification du paiement.':'Request your subscription directly from our team on WhatsApp. Premium access is activated after payment verification.'}</p>
     </div>
