@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { PDFDocument } from 'pdf-lib';
+import { PDFDocument, StandardFonts } from 'pdf-lib';
 import * as pdfjsLib from 'pdfjs-dist';
 import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import mammoth from 'mammoth';
@@ -437,6 +437,36 @@ export default function DadaAI({ session, lang = 'fr', conversationToOpen = null
     } finally { setBusy(false); }
   }
 
+  async function exportPDF() {
+    if (!lastResult) return;
+    const pdf = await PDFDocument.create();
+    const font = await pdf.embedFont(StandardFonts.Helvetica);
+    const fontSize = 11, lineHeight = 16, margin = 48;
+    const pageWidth = 595.28, pageHeight = 841.89, maxWidth = pageWidth - margin * 2;
+    let page = pdf.addPage([pageWidth, pageHeight]);
+    let y = pageHeight - margin;
+    const safeText = String(lastResult).replace(/[“”]/g,'"').replace(/[‘’]/g,"'").replace(/[^\x20-\xFF\n\t]/g,'?');
+    for (const paragraph of safeText.split(/\r?\n/)) {
+      const words = paragraph.split(/\s+/).filter(Boolean);
+      if (!words.length) { y -= lineHeight; continue; }
+      let line = '';
+      for (const word of words) {
+        const candidate = line ? line + ' ' + word : word;
+        if (font.widthOfTextAtSize(candidate, fontSize) > maxWidth && line) {
+          if (y < margin + lineHeight) { page = pdf.addPage([pageWidth,pageHeight]); y = pageHeight - margin; }
+          page.drawText(line,{x:margin,y,size:fontSize,font});
+          y -= lineHeight; line = word;
+        } else line = candidate;
+      }
+      if (line) {
+        if (y < margin + lineHeight) { page = pdf.addPage([pageWidth,pageHeight]); y = pageHeight - margin; }
+        page.drawText(line,{x:margin,y,size:fontSize,font});
+        y -= lineHeight;
+      }
+    }
+    await saveResult(new Blob([await pdf.save()],{type:'application/pdf'}),'dada-ai-resultat.pdf');
+  }
+
   async function exportWord() {
     if (!lastResult) return;
     const doc = new Document({ sections: [{ children: lastResult.split(/\n/).map(line => new Paragraph(line)) }] });
@@ -462,7 +492,7 @@ export default function DadaAI({ session, lang = 'fr', conversationToOpen = null
       </div>)}
       {busy && <div className="bubble assistant-bubble">{t.busy}</div>}
     </div>
-    {lastResult && <button className="agent-export" type="button" onClick={exportWord}>{t.download}</button>}
+    {lastResult && <div className="agent-export-actions"><button className="agent-export" type="button" onClick={exportWord}>{lang==='fr'?'Télécharger en Word':'Download Word'}</button><button className="agent-export" type="button" onClick={exportPDF}>{lang==='fr'?'Télécharger en PDF':'Download PDF'}</button></div>}
     <form className="chat-form agent-form" onSubmit={send}>
       <input className="agent-file-input" ref={picker} type="file" multiple accept=".zip,.pdf,.doc,.docx,.txt,.rtf,.csv,.jpg,.jpeg,.png,.webp,.gif,.bmp,.tif,.tiff,.mp4,.mov,.webm,.mp3,.wav,.m4a,application/zip,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/csv,image/*,audio/*,video/*" onChange={e=>{setFiles(old=>[...old,...Array.from(e.target.files || [])]);e.target.value='';}} />
       <button className="agent-attach" type="button" aria-label={t.attach} title={t.attach} onClick={()=>picker.current?.click()}><span aria-hidden="true">＋</span></button>
