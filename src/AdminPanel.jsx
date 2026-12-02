@@ -35,7 +35,7 @@ export default function AdminPanel({ lang='fr' }) {
     setNotice((fr?'Abonnement activé pour ':'Subscription activated for ')+data.email);setEmail('');await load();
   }
   if(!allowed)return null;
-  return <section className="admin-panel">
+  return <section id="admin" className="admin-panel">
     <div className="admin-head"><div><p className="eyebrow">DADA WORLD · ADMIN</p><h2>{fr?'Administration':'Administration'}</h2><p>{fr?'Gestion des offres, des membres et des paiements confirmés.':'Manage plans, members and confirmed payments.'}</p></div><button className="files-refresh" onClick={load} disabled={busy}>{fr?'Actualiser':'Refresh'}</button></div>
     {error&&<p className="error">{error}</p>}{notice&&<p className="admin-notice">{notice}</p>}
     {!data?<p>{busy?(fr?'Chargement…':'Loading…'):(fr?'Accès administrateur non disponible. Vérifiez que votre e-mail est autorisé et confirmé.':'Admin access unavailable. Check that your email is allowlisted and verified.')}</p>:<>
