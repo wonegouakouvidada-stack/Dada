@@ -224,7 +224,7 @@ export default function DadaAI({ session, lang = 'fr' }) {
     if (wantsWord) {
       if (pdfs.length !== 1) throw new Error(t.needFile + ' (un seul PDF)');
       const text = await pdfText(pdfs[0]);
-      if (!text.trim()) throw new Error(lang === 'fr' ? 'Ce PDF ne contient pas de texte sélectionnable. Il faut un OCR pour les documents scannés.' : 'This PDF has no selectable text. Scanned documents need OCR.');
+      if (!text.trim()) throw new Error(lang === 'fr' ? 'Ce PDF semble être un scan ou une image. La conversion en Word nécessite une reconnaissance OCR, qui n’est pas encore activée.' : 'This PDF appears to be a scan or image. Word conversion requires OCR, which is not enabled yet.');
       const doc = new Document({ sections: [{ children: text.split(/\n+/).filter(Boolean).map(line => new Paragraph(line)) }] });
       await saveResult(await Packer.toBlob(doc), stem(pdfs[0].name) + '.docx');
       return lang === 'fr' ? 'J’ai converti le texte du PDF en document Word. La mise en page complexe et les images peuvent nécessiter des ajustements.' : 'I converted the PDF text into a Word document. Complex layouts and images may need adjustments.';
@@ -232,9 +232,34 @@ export default function DadaAI({ session, lang = 'fr' }) {
     if (wantsPdfOptimize) {
       if (pdfs.length !== 1) throw new Error(t.needFile + ' (un seul PDF)');
       const source = await PDFDocument.load(await pdfs[0].arrayBuffer());
-      const optimized = await source.save({ useObjectStreams: true, objectsPerTick: 50 });
-      await saveResult(new Blob([optimized], { type: 'application/pdf' }), stem(pdfs[0].name) + '-optimise.pdf');
-      return lang === 'fr' ? 'J’ai réenregistré le PDF avec une optimisation structurelle. Attention : cela ne garantit pas une forte réduction de taille, car les images intégrées ne sont pas recompressées.' : 'I re-saved the PDF with structural optimization. Note: this does not guarantee a large size reduction because embedded images are not recompressed.';
+      const structural = await source.save({ useObjectStreams: true, objectsPerTick: 50 });
+      let best = structural;
+      // Also try a lower-resolution JPEG PDF; keep it only if it is smaller.
+      try {
+        const rendered = await pdfjsLib.getDocument({ data: new Uint8Array(await pdfs[0].arrayBuffer()) }).promise;
+        const rasterPdf = await PDFDocument.create();
+        for (let n = 1; n <= rendered.numPages; n++) {
+          const page = await rendered.getPage(n);
+          const viewport = page.getViewport({ scale: 1.25 });
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.ceil(viewport.width); canvas.height = Math.ceil(viewport.height);
+          await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+          const jpg = await canvasBlob(canvas, 'image/jpeg', 0.62);
+          const embedded = await rasterPdf.embedJpg(new Uint8Array(await jpg.arrayBuffer()));
+          const size = source.getPage(n - 1).getSize();
+          const outPage = rasterPdf.addPage([size.width, size.height]);
+          outPage.drawImage(embedded, { x: 0, y: 0, width: size.width, height: size.height });
+        }
+        const rasterBytes = await rasterPdf.save({ useObjectStreams: true });
+        if (rasterBytes.length < best.length) best = rasterBytes;
+      } catch (renderError) {
+        console.warn('Compression visuelle indisponible ; optimisation structurelle conservée.', renderError);
+      }
+      await saveResult(new Blob([best], { type: 'application/pdf' }), stem(pdfs[0].name) + '-compresse.pdf');
+      const reduced = Math.max(0, Math.round((1 - best.length / pdfs[0].size) * 100));
+      return lang === 'fr'
+        ? 'Compression terminée. Taille initiale : ' + (pdfs[0].size / 1024 / 1024).toFixed(2) + ' Mo ; résultat : ' + (best.length / 1024 / 1024).toFixed(2) + ' Mo (' + (reduced > 0 ? reduced + ' % plus léger' : 'aucune réduction obtenue') + '). Si la version compressée est aplatie, le texte ne sera plus sélectionnable.'
+        : 'Compression finished. Original: ' + (pdfs[0].size / 1024 / 1024).toFixed(2) + ' MB; result: ' + (best.length / 1024 / 1024).toFixed(2) + ' MB (' + (reduced > 0 ? reduced + '% smaller' : 'no reduction') + '). Text may no longer be selectable if flattened.';
     }
     const wantsImageToPdf = images.length > 0 && matches(lower, [/image.*pdf/, /images?.*pdf/, /photo.*pdf/, /jpg.*pdf/, /png.*pdf/, /convert.*pdf/, /en pdf/]);
     const wantsPdfToImage = pdfs.length > 0 && matches(lower, [/pdf.*image/, /pdf.*jpg/, /pdf.*png/, /convert.*jpg/, /convert.*png/, /extraire.*image/]);
@@ -278,8 +303,8 @@ export default function DadaAI({ session, lang = 'fr' }) {
       const dimensionMatch = lower.match(/(\d{2,4})\s*[x×]\s*(\d{2,4})/);
       const qualityMatch = lower.match(/(\d{1,3})\s*%/);
       const quality = Math.min(1, Math.max(0.2, qualityMatch ? Number(qualityMatch[1]) / 100 : 0.78));
-      const rotationMatch = lower.match(/(?:rotation|tourner|pivoter)\s*(?:de)?\s*(90|180|270)/);
-      const rotation = rotationMatch ? Number(rotationMatch[1]) : (matches(lower, [/gauche/, /left/]) ? 270 : 0);
+      const rotationMatch = lower.match(/(?:rotation|tourner|pivoter)\s*(?:de)?\s*(90|180|270)\s*°?/);
+      const rotation = rotationMatch ? Number(rotationMatch[1]) : (matches(lower, [/gauche/, /left/]) ? 270 : (matches(lower, [/pivoter/, /tourner/, /rotate/]) ? 90 : 0));
       for (const file of images) {
         const img = await loadImage(file);
         let width = img.naturalWidth, height = img.naturalHeight;
@@ -348,6 +373,7 @@ export default function DadaAI({ session, lang = 'fr' }) {
   }
 
   async function askAI(instruction, documentText = '') {
+    if (!session?.access_token) throw new Error(lang === 'fr' ? 'Connectez-vous pour utiliser le résumé et la correction intelligents.' : 'Please sign in to use AI summarization and proofreading.');
     const api = (import.meta.env.VITE_API_URL || window.location.origin).replace(/\/+$/, '');
     const response = await fetch(api + '/api/ai/chat', {
       method: 'POST',
