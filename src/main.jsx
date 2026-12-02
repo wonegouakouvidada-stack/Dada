@@ -17,6 +17,7 @@ const copy = {
 function App() {
   const [lang,setLang]=useState('fr'); const t=copy[lang];
   const [session,setSession]=useState(null); const [mode,setMode]=useState('login');
+  const [isAdmin,setIsAdmin]=useState(false);
   const [email,setEmail]=useState(''); const [password,setPassword]=useState('');
   const [busy,setBusy]=useState(false); const [error,setError]=useState('');
   const configured=Boolean(supabase);
@@ -31,6 +32,13 @@ function App() {
     const {data}=supabase.auth.onAuthStateChange((_event,s)=>setSession(s));
     return ()=>data.subscription.unsubscribe();
   },[]);
+
+  useEffect(()=>{
+    let active=true;
+    if(!session?.user?.id){setIsAdmin(false);return;}
+    supabase.rpc('admin_dashboard').then(({data,error})=>{if(active)setIsAdmin(!error&&Boolean(data));});
+    return ()=>{active=false};
+  },[session?.user?.id]);
 
   async function authenticate(e){
     e.preventDefault(); setError('');
@@ -51,7 +59,7 @@ function App() {
     <header className="topbar"><a className="brand" href="#"><img className="brand-logo" src="/dada-world-logo.png" width="150" height="150" alt="DADA WORLD"/><span>DADA <b>WORLD</b></span></a><div className="top-actions"><button className="lang" onClick={()=>setLang(lang==='fr'?'en':'fr')}>{lang.toUpperCase()}⌄</button>{session&&<button className="lang" onClick={logout}>{t.logout}</button>}</div></header>
     {!session?<section className="hero"><div className="intro"><p className="eyebrow">{t.eyebrow}</p><h1>{t.title}<br/><span>DADA WORLD.</span></h1><p className="subtitle">{t.subtitle}</p><p className="description">{t.intro}</p><div className="features">{t.features.map((f,i)=><span key={f}><i>{['✦','◇','◎'][i]}</i>{f}</span>)}</div></div>
       <form className="auth" onSubmit={authenticate}><img className="auth-logo" src="/dada-world-logo.png" width="150" height="150" alt="Logo DADA WORLD"/><p className="eyebrow">{mode==='login'?t.login:t.create}</p><h2>{mode==='login'?'Ravie de vous revoir':t.signup}</h2><label>{t.email}<input type="email" required autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="vous@exemple.com"/></label><label>{t.password}<input type="password" required minLength="6" autoComplete={mode==='login'?'current-password':'new-password'} value={password} onChange={e=>setPassword(e.target.value)} placeholder="6 caractères minimum"/></label>{error&&<p className="error">{error}</p>}<button className="primary" disabled={busy}>{busy?t.loading:(mode==='login'?t.login:t.signup)} <span>↗</span></button><button type="button" className="switch" onClick={()=>{setMode(mode==='login'?'signup':'login');setError('')}}>{mode==='login'?t.create:t.already}</button>{!configured&&<p className="hint">Ajoutez les paramètres Supabase dans .env pour activer les comptes.</p>}</form>
-    </section>:<section className="workspace"><div className="workspace-head"><div><p className="eyebrow">DADA WORLD</p><h1>{t.dashboard}</h1></div><span className="pill">{t.free}</span></div><DadaAI session={session} lang={lang}/><SubscriptionPanel lang={lang}/><FileManager session={session} lang={lang}/><ActivityHistory session={session} lang={lang}/><AdminPanel lang={lang}/></section>}
+    </section>:<section className="workspace"><div className="workspace-head"><div><p className="eyebrow">DADA WORLD</p><h1>{t.dashboard}</h1></div><span className="pill">{t.free}</span></div><nav className="workspace-menu" aria-label={lang==="fr"?"Menu principal":"Main menu"}><a href="#ai">✦ Dada AI</a><a href="#files">▤ {lang==="fr"?"Mes fichiers":"My files"}</a><a href="#subscription">◇ {lang==="fr"?"Abonnement":"Subscription"}</a><a href="#history">◷ {lang==="fr"?"Historique":"History"}</a>{isAdmin&&<a className="admin-link" href="#admin">⚙ {lang==="fr"?"Administration":"Admin"}</a>}</nav><div className="workspace-content"><DadaAI session={session} lang={lang}/><FileManager session={session} lang={lang}/><SubscriptionPanel lang={lang}/><ActivityHistory session={session} lang={lang}/>{isAdmin&&<AdminPanel lang={lang}/>}</div></section>}
     <footer>© {new Date().getFullYear()} DADA WORLD <span>•</span> Made for possibilities</footer>
   </main>;
 }
