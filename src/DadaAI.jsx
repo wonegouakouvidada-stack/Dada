@@ -186,10 +186,25 @@ export default function DadaAI({ session, lang = 'fr', conversationToOpen = null
   const [generatedFiles, setGeneratedFiles] = useState([]);
   const picker = useRef(null);
 
+  function handleFileSelection(event) {
+    const input = event.currentTarget;
+    let selected = [];
+    try {
+      selected = Array.from(input?.files || []).filter(file => file && typeof file.name === 'string');
+    } catch (selectionError) {
+      console.warn('Lecture de la pièce jointe impossible:', selectionError);
+      setError(lang === 'fr' ? 'Impossible de lire ce fichier. Réessayez avec un autre fichier.' : 'Unable to read this file. Please try another file.');
+      return;
+    }
+    if (!selected.length) return;
+    setError('');
+    setFiles(previous => [...previous, ...selected].slice(0, 10));
+  }
+
   async function processFiles(instruction, attached) {
     const lower = instruction.toLowerCase();
     const pdfs = attached.filter(f => f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf'));
-    const images = attached.filter(f => f.type.startsWith('image/') || /\.(png|jpe?g|webp)$/i.test(f.name));
+    const images = attached.filter(f => (f.type || '').startsWith('image/') || /\.(png|jpe?g|webp)$/i.test(f.name));
     const wantsMerge = matches(lower, [/fusion/, /combine/, /merge/, /rassembler/]);
     const wantsSplit = matches(lower, [/extraire/, /séparer/, /separer/, /split/, /pages?\s*\d/]);
     const wantsWord = matches(lower, [/word/, /docx/, /convert/]) && pdfs.length > 0;
@@ -409,7 +424,7 @@ export default function DadaAI({ session, lang = 'fr', conversationToOpen = null
           const first = attached[0];
           if (first.type === 'application/pdf' || first.name.toLowerCase().endsWith('.pdf')) docText = await pdfText(first);
           else if (first.name.toLowerCase().endsWith('.docx')) docText = (await mammoth.extractRawText({ arrayBuffer: await first.arrayBuffer() })).value;
-          else if (first.type.startsWith('text/') || /\.(txt|csv)$/i.test(first.name)) docText = await first.text();
+          else if ((first.type || '').startsWith('text/') || /\.(txt|csv)$/i.test(first.name)) docText = await first.text();
         }
         reply = await askAI(text || (lang === 'fr' ? 'Analyse ce fichier et explique son contenu.' : 'Analyze this file and explain its contents.'), docText);
       }
@@ -462,7 +477,7 @@ export default function DadaAI({ session, lang = 'fr', conversationToOpen = null
     </div>
 
     <form className="chat-form agent-form" onSubmit={send}>
-      <input className="agent-file-input" ref={picker} type="file" multiple accept=".zip,.pdf,.doc,.docx,.txt,.rtf,.csv,.jpg,.jpeg,.png,.webp,.gif,.bmp,.tif,.tiff,.mp4,.mov,.webm,.mp3,.wav,.m4a,application/zip,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/csv,image/*,audio/*,video/*" onChange={e=>{const selected=Array.from(e.currentTarget.files||[]).filter(file=>file&&typeof file.name==='string');if(selected.length){setError('');setFiles(old=>[...old,...selected].slice(0,10));}}} />
+      <input className="agent-file-input" ref={picker} type="file" multiple aria-label={t.attach} accept=".zip,.pdf,.doc,.docx,.txt,.rtf,.csv,.jpg,.jpeg,.png,.webp,.gif,.bmp,.tif,.tiff,.mp4,.mov,.webm,.mp3,.wav,.m4a,application/zip,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/csv,image/*,audio/*,video/*" onChange={handleFileSelection} />
       <button className="agent-attach" type="button" aria-label={t.attach} title={t.attach} onClick={()=>{if(picker.current)picker.current.value='';picker.current?.click();}}><span aria-hidden="true">＋</span></button>
       <textarea className="agent-input" value={prompt} onChange={e=>setPrompt(e.target.value)} placeholder={lang==='fr'?'Message à Dada AI':'Message Dada AI'} rows={1} />
       <button className="send agent-send" type="submit" aria-label={t.send} title={t.send} disabled={busy || (!prompt.trim() && !files.length)}><span aria-hidden="true">↑</span></button>
