@@ -409,12 +409,19 @@ export default function DadaAI({ session, lang = 'fr', conversationToOpen = null
     const userMessage = { role: 'user', text, files: attached.map(f => f.name) };
     const currentMessages = [...messages, userMessage];
     setMessages(currentMessages);
-    await logActivity(session?.user?.id, 'ai_request', lang === 'fr' ? 'Message envoyé à Dada AI' : 'Message sent to Dada AI', attached.length ? attached.length + ' pièce(s) jointe(s)' : '');
     try {
+      try {
+        await logActivity(session?.user?.id, 'ai_request', lang === 'fr' ? 'Message envoyé à Dada AI' : 'Message sent to Dada AI', attached.length ? attached.length + ' pièce(s) jointe(s)' : '');
+      } catch (activityError) {
+        console.warn('Historique d’activité indisponible, envoi poursuivi :', activityError);
+      }
       for (const file of attached) {
         const uploadName = file.name.normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/[^a-zA-Z0-9._ -]/g,'_');
         const stored = await fetch(conversationApi + '/api/files', { method: 'POST', headers: { Authorization: 'Bearer ' + session.access_token, 'Content-Type': file.type || 'application/octet-stream', 'X-File-Name': uploadName }, body: file });
-        if (!stored.ok) { const issue = await stored.json().catch(() => ({})); console.warn('Pièce jointe non archivée dans R2:', issue.error || file.name); }
+        if (!stored.ok) {
+          const issue = await stored.json().catch(() => ({}));
+          throw new Error((lang === 'fr' ? 'Échec de l’envoi de ' : 'Upload failed for ') + file.name + ' (' + stored.status + ') : ' + (issue.error || issue.detail || (lang === 'fr' ? 'Erreur du serveur de stockage.' : 'Storage server error.')));
+        }
       }
       attached = await expandArchives(attached);
       let reply = await processFiles(text, attached);
