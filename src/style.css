@@ -43,3 +43,13 @@
 .history-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);font-size:10px;color:#8c829a}.history-actions button{border:1px solid #e2d9ef;background:#fff;color:#b42332;padding:8px 11px;border-radius:9px;font-size:10px;cursor:pointer}.history-actions button:disabled{opacity:.45}
 .history-item{display:flex;gap:12px;padding:14px 0;border-bottom:1px solid var(--line)}.history-dot{width:30px;height:30px;flex:none;display:grid;place-items:center;border-radius:10px;background:#f3edff;color:#793fe0;font-size:20px}.history-item strong{font-size:12px;color:var(--violet-deep)}.history-item p{font-size:10px;color:#746b83;margin:4px 0}.history-item time{font-size:9px;color:#a39aaa}.history-privacy{font-size:10px;color:#8c829a;margin:14px 0 0}
 @media(max-width:600px){.history-panel{padding:16px}.history-head h2{font-size:23px}.history-actions{align-items:flex-start;flex-direction:column}}
+
+
+/* Organized dashboard navigation */
+.workspace-menu{position:sticky;top:8px;z-index:5;display:flex;flex-wrap:wrap;gap:8px;padding:12px;margin:0 0 24px;background:rgba(255,255,255,.94);backdrop-filter:blur(12px);border:1px solid var(--line);border-radius:16px;box-shadow:0 8px 24px #2810520b}
+.workspace-menu a{display:inline-flex;align-items:center;gap:7px;padding:10px 14px;border:1px solid transparent;border-radius:10px;text-decoration:none;color:var(--violet-deep);font-size:12px;font-weight:600;transition:background .2s,border-color .2s}
+.workspace-menu a:hover{background:#f4effb;border-color:#e2d9ef}
+.workspace-menu a.admin-link{margin-left:auto;background:#fffaf0;color:#94620c;border-color:#f0dfb2}
+.workspace-content{display:flex;flex-direction:column;gap:4px}
+.workspace-content>section{scroll-margin-top:95px}
+@media(max-width:600px){.workspace-menu{position:relative;top:auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:9px;gap:6px}.workspace-menu a{justify-content:center;padding:11px 7px;font-size:11px}.workspace-menu a.admin-link{margin-left:0}.workspace-content>section{scroll-margin-top:18px}}
