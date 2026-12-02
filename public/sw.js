@@ -1,5 +1,5 @@
-const CACHE_NAME = 'dada-world-shell-v6';
-const APP_SHELL = ['/', '/manifest.webmanifest', '/dada-world-icon.svg?v=6'];
+const CACHE_NAME = 'dada-world-shell-v7';
+const APP_SHELL = ['/', '/manifest.webmanifest', '/dada-world-logo.png?v=7'];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(APP_SHELL)));
   self.skipWaiting();
