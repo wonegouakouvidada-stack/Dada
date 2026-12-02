@@ -418,7 +418,8 @@ export default function DadaAI({ session, lang = 'fr', conversationToOpen = null
         }
         reply = await askAI(text || (lang === 'fr' ? 'Analyse ce fichier et explique son contenu.' : 'Analyze this file and explain its contents.'), docText);
       }
-      const asksToCreateFile = /\b(crée|créer|génère|générer|prépare|préparer|fais|faire|donne|envoyer|envoie|télécharger|télécharge|exporte|exporter|convertis|convertir|mets)\b/i.test(text) || /\ben\s+(pdf|word)\b/i.test(text);\n      const requestedFormat = asksToCreateFile && /\b(pdf)\b/i.test(text) ? 'pdf' : (asksToCreateFile && /\b(word|docx|document word)\b/i.test(text) ? 'docx' : null);
+      const asksToCreateFile = /\b(crée|créer|génère|générer|prépare|préparer|fais|faire|donne|envoyer|envoie|télécharger|télécharge|exporte|exporter|convertis|convertir|mets)\b/i.test(text) || /\ben\s+(pdf|word)\b/i.test(text);
+      const requestedFormat = asksToCreateFile && /\b(pdf)\b/i.test(text) ? 'pdf' : (asksToCreateFile && /\b(word|docx|document word)\b/i.test(text) ? 'docx' : null);
       if (requestedFormat && !generatedFiles.length && !attached.length) {
         if (requestedFormat === 'docx') {
           const doc = new Document({ sections: [{ children: reply.split(/\n/).map(line => new Paragraph(line)) }] });
