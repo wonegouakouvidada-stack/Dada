@@ -19,6 +19,7 @@ function App() {
   const [session,setSession]=useState(null); const [mode,setMode]=useState('login');
   const [isAdmin,setIsAdmin]=useState(false);
   const [activePage,setActivePage]=useState('ai');
+  const [resumeConversationId,setResumeConversationId]=useState(null);
   const [menuOpen,setMenuOpen]=useState(false);
   const [email,setEmail]=useState(''); const [password,setPassword]=useState('');
   const [busy,setBusy]=useState(false); const [error,setError]=useState('');
@@ -75,10 +76,10 @@ function App() {
       </aside>
       <div className="workspace-main">
         <div className="workspace-topline"><div><p className="eyebrow">DADA WORLD</p><h1>{({ai:'Dada AI',files:lang==='fr'?'Mes fichiers':'My files',subscription:lang==='fr'?'Mon abonnement':'My subscription',history:lang==='fr'?'Mon historique':'My history',admin:lang==='fr'?'Administration':'Administration'})[activePage]}</h1></div><span className="pill">{t.free}</span></div>
-        {activePage==='ai'&&<DadaAI session={session} lang={lang}/>}
+        {activePage==='ai'&&<DadaAI session={session} lang={lang} conversationToOpen={resumeConversationId} onConversationOpened={()=>setResumeConversationId(null)}/>}
         {activePage==='files'&&<FileManager session={session} lang={lang}/>}
         {activePage==='subscription'&&<SubscriptionPanel lang={lang}/>}
-        {activePage==='history'&&<ActivityHistory session={session} lang={lang}/>}
+        {activePage==='history'&&<ActivityHistory session={session} lang={lang} onOpenConversation={(id)=>{setResumeConversationId(id);setActivePage('ai');}}/>}
         {activePage==='admin'&&isAdmin&&<AdminPanel lang={lang}/>}
       </div>
     </section>}
