@@ -18,6 +18,8 @@ function App() {
   const [lang,setLang]=useState('fr'); const t=copy[lang];
   const [session,setSession]=useState(null); const [mode,setMode]=useState('login');
   const [isAdmin,setIsAdmin]=useState(false);
+  const [activePage,setActivePage]=useState('ai');
+  const [menuOpen,setMenuOpen]=useState(false);
   const [email,setEmail]=useState(''); const [password,setPassword]=useState('');
   const [busy,setBusy]=useState(false); const [error,setError]=useState('');
   const configured=Boolean(supabase);
@@ -59,7 +61,27 @@ function App() {
     <header className="topbar"><a className="brand" href="#"><img className="brand-logo" src="/dada-world-logo.png" width="150" height="150" alt="DADA WORLD"/><span>DADA <b>WORLD</b></span></a><div className="top-actions"><button className="lang" onClick={()=>setLang(lang==='fr'?'en':'fr')}>{lang.toUpperCase()}⌄</button>{session&&<button className="lang" onClick={logout}>{t.logout}</button>}</div></header>
     {!session?<section className="hero"><div className="intro"><p className="eyebrow">{t.eyebrow}</p><h1>{t.title}<br/><span>DADA WORLD.</span></h1><p className="subtitle">{t.subtitle}</p><p className="description">{t.intro}</p><div className="features">{t.features.map((f,i)=><span key={f}><i>{['✦','◇','◎'][i]}</i>{f}</span>)}</div></div>
       <form className="auth" onSubmit={authenticate}><img className="auth-logo" src="/dada-world-logo.png" width="150" height="150" alt="Logo DADA WORLD"/><p className="eyebrow">{mode==='login'?t.login:t.create}</p><h2>{mode==='login'?'Ravie de vous revoir':t.signup}</h2><label>{t.email}<input type="email" required autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="vous@exemple.com"/></label><label>{t.password}<input type="password" required minLength="6" autoComplete={mode==='login'?'current-password':'new-password'} value={password} onChange={e=>setPassword(e.target.value)} placeholder="6 caractères minimum"/></label>{error&&<p className="error">{error}</p>}<button className="primary" disabled={busy}>{busy?t.loading:(mode==='login'?t.login:t.signup)} <span>↗</span></button><button type="button" className="switch" onClick={()=>{setMode(mode==='login'?'signup':'login');setError('')}}>{mode==='login'?t.create:t.already}</button>{!configured&&<p className="hint">Ajoutez les paramètres Supabase dans .env pour activer les comptes.</p>}</form>
-    </section>:<section className="workspace"><div className="workspace-head"><div><p className="eyebrow">DADA WORLD</p><h1>{t.dashboard}</h1></div><span className="pill">{t.free}</span></div><nav className="workspace-menu" aria-label={lang==="fr"?"Menu principal":"Main menu"}><a href="#ai">✦ Dada AI</a><a href="#files">▤ {lang==="fr"?"Mes fichiers":"My files"}</a><a href="#subscription">◇ {lang==="fr"?"Abonnement":"Subscription"}</a><a href="#history">◷ {lang==="fr"?"Historique":"History"}</a>{isAdmin&&<a className="admin-link" href="#admin">⚙ {lang==="fr"?"Administration":"Admin"}</a>}</nav><div className="workspace-content"><DadaAI session={session} lang={lang}/><FileManager session={session} lang={lang}/><SubscriptionPanel lang={lang}/><ActivityHistory session={session} lang={lang}/>{isAdmin&&<AdminPanel lang={lang}/>}</div></section>}
+    </section>:<section className="workspace app-workspace">
+      <button className="mobile-menu-toggle" onClick={()=>setMenuOpen(v=>!v)} aria-expanded={menuOpen}>☰ {lang==='fr'?'Menu':'Menu'}</button>
+      <aside className={`workspace-sidebar ${menuOpen?'is-open':''}`}>
+        <div className="sidebar-brand"><img src="/dada-world-logo.png" alt="" /><span>DADA <b>WORLD</b></span></div>
+        <p className="sidebar-label">{lang==='fr'?'ESPACE PERSONNEL':'WORKSPACE'}</p>
+        <button className={activePage==='ai'?'active':''} onClick={()=>{setActivePage('ai');setMenuOpen(false)}}><span>✦</span>Dada AI</button>
+        <button className={activePage==='files'?'active':''} onClick={()=>{setActivePage('files');setMenuOpen(false)}}><span>▤</span>{lang==='fr'?'Mes fichiers':'My files'}</button>
+        <button className={activePage==='subscription'?'active':''} onClick={()=>{setActivePage('subscription');setMenuOpen(false)}}><span>◇</span>{lang==='fr'?'Abonnement':'Subscription'}</button>
+        <button className={activePage==='history'?'active':''} onClick={()=>{setActivePage('history');setMenuOpen(false)}}><span>◷</span>{lang==='fr'?'Historique':'History'}</button>
+        {isAdmin&&<><p className="sidebar-label admin-label">{lang==='fr'?'GESTION':'MANAGEMENT'}</p><button className={activePage==='admin'?'active admin-active':''} onClick={()=>{setActivePage('admin');setMenuOpen(false)}}><span>⚙</span>{lang==='fr'?'Administration':'Admin'}</button></>}
+        <div className="sidebar-bottom"><span className="user-avatar">{(session.user.email||'U').slice(0,1).toUpperCase()}</span><span className="sidebar-user">{session.user.email}</span></div>
+      </aside>
+      <div className="workspace-main">
+        <div className="workspace-topline"><div><p className="eyebrow">DADA WORLD</p><h1>{({ai:'Dada AI',files:lang==='fr'?'Mes fichiers':'My files',subscription:lang==='fr'?'Mon abonnement':'My subscription',history:lang==='fr'?'Mon historique':'My history',admin:lang==='fr'?'Administration':'Administration'})[activePage]}</h1></div><span className="pill">{t.free}</span></div>
+        {activePage==='ai'&&<DadaAI session={session} lang={lang}/>}
+        {activePage==='files'&&<FileManager session={session} lang={lang}/>}
+        {activePage==='subscription'&&<SubscriptionPanel lang={lang}/>}
+        {activePage==='history'&&<ActivityHistory session={session} lang={lang}/>}
+        {activePage==='admin'&&isAdmin&&<AdminPanel lang={lang}/>}
+      </div>
+    </section>}
     <footer>© {new Date().getFullYear()} DADA WORLD <span>•</span> Made for possibilities</footer>
   </main>;
 }
