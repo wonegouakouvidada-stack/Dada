@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { PDFDocument, StandardFonts } from 'pdf-lib';
+import { PDFDocument } from 'pdf-lib';
 import * as pdfjsLib from 'pdfjs-dist';
 import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import mammoth from 'mammoth';
@@ -154,7 +154,7 @@ export default function DadaAI({ session, lang = 'fr', conversationToOpen = null
       return true;
     } catch (error) { setError(error.message || 'Impossible d’ouvrir cette conversation.'); return false; }
   }
-  function newConversation() { setConversationId(crypto.randomUUID()); setMessages([]); setLastResult(''); setError(''); }
+  function newConversation() { setConversationId(crypto.randomUUID()); setMessages([]); setGeneratedFiles([]); setLastResult(''); setError(''); }
   useEffect(()=>{
     if(conversationToOpen){openConversation(conversationToOpen).then(opened=>{if(opened)onConversationOpened?.();});}
   },[conversationToOpen]);
@@ -179,16 +179,13 @@ export default function DadaAI({ session, lang = 'fr', conversationToOpen = null
     if (session?.access_token) {
       try {
         const stored = await fetch(conversationApi + '/api/files', { method:'POST', headers:{Authorization:'Bearer '+session.access_token,'Content-Type':mime,'X-File-Name':name}, body:blob });
-        if (!stored.ok) {
-          const issue = (await stored.json().catch(()=>({}))).error || name;
-          setError(lang==='fr' ? 'Le fichier a été téléchargé, mais son archivage dans Mes fichiers a échoué : ' + issue : 'The file was downloaded, but saving it to My files failed: ' + issue);
-        } else await logActivity(session.user.id,'file_upload',lang==='fr'?'Résultat archivé dans Mes fichiers':'Result saved to My files',name);
-      } catch (error) {
-        console.warn('Résultat téléchargé mais archivage R2 impossible:',error);
-        setError(lang==='fr' ? 'Le fichier a été téléchargé, mais Mes fichiers n’a pas pu être contacté.' : 'The file was downloaded, but My files could not be reached.');
-      }
+        if (!stored.ok) { const issue = (await stored.json().catch(()=>({}))).error || name; throw new Error('Archivage dans Mes fichiers impossible : '+issue); }
+        await logActivity(session.user.id,'file_upload','Résultat archivé dans Mes fichiers',name);
+      } catch (error) { setError(error.message || 'Impossible d’archiver le fichier.'); }
     }
-    save(blob,name);
+    const url = URL.createObjectURL(blob);
+    setGeneratedFiles(old => [...old, { name, url }]);
+    return url;
   }
   const [prompt, setPrompt] = useState('');
   const [toolsOpen, setToolsOpen] = useState(false);
@@ -196,6 +193,7 @@ export default function DadaAI({ session, lang = 'fr', conversationToOpen = null
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [lastResult, setLastResult] = useState('');
+  const [generatedFiles, setGeneratedFiles] = useState([]);
   const picker = useRef(null);
 
   async function processFiles(instruction, attached) {
@@ -437,41 +435,6 @@ export default function DadaAI({ session, lang = 'fr', conversationToOpen = null
     } finally { setBusy(false); }
   }
 
-  async function exportPDF() {
-    if (!lastResult) return;
-    const pdf = await PDFDocument.create();
-    const font = await pdf.embedFont(StandardFonts.Helvetica);
-    const fontSize = 11, lineHeight = 16, margin = 48;
-    const pageWidth = 595.28, pageHeight = 841.89, maxWidth = pageWidth - margin * 2;
-    let page = pdf.addPage([pageWidth, pageHeight]);
-    let y = pageHeight - margin;
-    const safeText = String(lastResult).replace(/[“”]/g,'"').replace(/[‘’]/g,"'").replace(/[^\x20-\xFF\n\t]/g,'?');
-    for (const paragraph of safeText.split(/\r?\n/)) {
-      const words = paragraph.split(/\s+/).filter(Boolean);
-      if (!words.length) { y -= lineHeight; continue; }
-      let line = '';
-      for (const word of words) {
-        const candidate = line ? line + ' ' + word : word;
-        if (font.widthOfTextAtSize(candidate, fontSize) > maxWidth && line) {
-          if (y < margin + lineHeight) { page = pdf.addPage([pageWidth,pageHeight]); y = pageHeight - margin; }
-          page.drawText(line,{x:margin,y,size:fontSize,font});
-          y -= lineHeight; line = word;
-        } else line = candidate;
-      }
-      if (line) {
-        if (y < margin + lineHeight) { page = pdf.addPage([pageWidth,pageHeight]); y = pageHeight - margin; }
-        page.drawText(line,{x:margin,y,size:fontSize,font});
-        y -= lineHeight;
-      }
-    }
-    await saveResult(new Blob([await pdf.save()],{type:'application/pdf'}),'dada-ai-resultat.pdf');
-  }
-
-  async function exportWord() {
-    if (!lastResult) return;
-    const doc = new Document({ sections: [{ children: lastResult.split(/\n/).map(line => new Paragraph(line)) }] });
-    await saveResult(await Packer.toBlob(doc), 'dada-ai-resultat.docx');
-  }
 
   return <section id="ai" className="assistant agent-assistant">
     <div className="assistant-head"><div className="avatar">✦</div><div><h2>Dada AI</h2></div><span className="online" /></div>
@@ -491,10 +454,11 @@ export default function DadaAI({ session, lang = 'fr', conversationToOpen = null
         {m.files?.length > 0 && <small>{t.file}: {m.files.join(', ')}</small>}
       </div>)}
       {busy && <div className="bubble assistant-bubble">{t.busy}</div>}
+      {generatedFiles.map(file=><div className="agent-message" key={file.url}><div className="bubble assistant-bubble"><a href={file.url} download={file.name} className="agent-download-link">↓ {lang==='fr'?'Télécharger':'Download'} {file.name}</a></div></div>)}
     </div>
-    {lastResult && <div className="agent-export-actions"><button className="agent-export" type="button" onClick={exportWord}>{lang==='fr'?'Télécharger en Word':'Download Word'}</button><button className="agent-export" type="button" onClick={exportPDF}>{lang==='fr'?'Télécharger en PDF':'Download PDF'}</button></div>}
+
     <form className="chat-form agent-form" onSubmit={send}>
-      <input className="agent-file-input" ref={picker} type="file" multiple accept=".zip,.pdf,.doc,.docx,.txt,.rtf,.csv,.jpg,.jpeg,.png,.webp,.gif,.bmp,.tif,.tiff,.mp4,.mov,.webm,.mp3,.wav,.m4a,application/zip,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/csv,image/*,audio/*,video/*" onChange={e=>{setFiles(old=>[...old,...Array.from(e.target.files || [])]);e.target.value='';}} />
+      <input className="agent-file-input" ref={picker} type="file" multiple accept=".zip,.pdf,.doc,.docx,.txt,.rtf,.csv,.jpg,.jpeg,.png,.webp,.gif,.bmp,.tif,.tiff,.mp4,.mov,.webm,.mp3,.wav,.m4a,application/zip,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/csv,image/*,audio/*,video/*" onChange={e=>{const selected=Array.from(e.currentTarget.files||[]);if(selected.length){setError('');setFiles(old=>[...old,...selected].slice(0,10));}e.currentTarget.value='';}} />
       <button className="agent-attach" type="button" aria-label={t.attach} title={t.attach} onClick={()=>picker.current?.click()}><span aria-hidden="true">＋</span></button>
       <textarea className="agent-input" value={prompt} onChange={e=>setPrompt(e.target.value)} placeholder={lang==='fr'?'Message à Dada AI':'Message Dada AI'} rows={1} />
       <button className="send agent-send" type="submit" aria-label={t.send} title={t.send} disabled={busy || (!prompt.trim() && !files.length)}><span aria-hidden="true">↑</span></button>
