@@ -11,8 +11,8 @@ pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
 const words = {
   fr: {
-    title: 'Dada AI travaille pour vous',
-    sub: 'Déposez vos fichiers et dites simplement ce que vous voulez obtenir.',
+    title: 'Dada AI',
+    sub: '',
     welcome: 'Bonjour ! Je suis Dada AI. Envoyez un document ou décrivez le travail à réaliser : je vais m’en occuper.',
     placeholder: 'Ex. : Convertis ce PDF en Word…',
     attach: 'Joindre des fichiers', send: 'Envoyer', busy: 'Dada AI travaille…',
@@ -26,8 +26,8 @@ const words = {
     actions: ['Convertir un PDF en Word','Fusionner des PDF','Extraire des pages d’un PDF','Compresser un PDF','Compresser une image','Convertir des images en PDF','Convertir un PDF en JPG','Redimensionner une image','Pivoter une image','Résumer un document','Corriger un texte']
   },
   en: {
-    title: 'Dada AI gets the work done',
-    sub: 'Attach your files and simply tell me what you want.',
+    title: 'Dada AI',
+    sub: '',
     welcome: 'Hello! I’m Dada AI. Attach a document or describe the task and I’ll take care of it.',
     placeholder: 'E.g. Convert this PDF to Word…',
     attach: 'Attach files', send: 'Send', busy: 'Dada AI is working…',
@@ -434,15 +434,7 @@ export default function DadaAI({ session, lang = 'fr' }) {
   }
 
   return <section id="ai" className="assistant agent-assistant">
-    <div className="assistant-head"><div className="avatar">✦</div><div><h2>Dada AI</h2><p>{t.sub}</p></div><span className="online" /></div>
-    <div className="agent-heading"><h2>{t.title}</h2><p>{t.sub}</p></div>
-    <div className="agent-actions" style={{display:'flex',gap:8,alignItems:'center',flexWrap:'wrap'}}>
-      <button type="button" onClick={newConversation}>{lang==='fr'?'Nouvelle discussion':'New chat'} +</button>
-      <select aria-label={lang==='fr'?'Discussions enregistrées':'Saved conversations'} value={conversationId} onChange={e=>openConversation(e.target.value)}>
-        <option value={conversationId}>{lang==='fr'?'Discussion actuelle':'Current chat'}</option>
-        {conversationList.filter(c=>c.id!==conversationId).map(c=><option key={c.id} value={c.id}>{c.title || (lang==='fr'?'Discussion':'Chat')}</option>)}
-      </select>
-    </div>
+    <div className="assistant-head"><div className="avatar">✦</div><div><h2>Dada AI</h2></div><span className="online" /></div>
     <div className="agent-tools-menu">
       <button className="agent-tools-toggle" type="button" aria-expanded={toolsOpen} aria-haspopup="true" onClick={() => setToolsOpen(open => !open)}>
         <span>☷</span> {lang==='fr'?'Outils':'Tools'} <span className="agent-tools-chevron">{toolsOpen?'▴':'▾'}</span>
@@ -453,7 +445,6 @@ export default function DadaAI({ session, lang = 'fr' }) {
       </div>}
     </div>
     <div className="chat agent-chat">
-      {messages.length === 0 && <div className="bubble assistant-bubble">{t.welcome}</div>}
       {messages.map((m,i)=><div key={i} className={'agent-message ' + (m.role === 'user' ? 'user-message' : '')}>
         <div className={'bubble ' + (m.role === 'user' ? 'user-bubble' : 'assistant-bubble')}>{m.text}</div>
         {m.files?.length > 0 && <small>{t.file}: {m.files.join(', ')}</small>}
@@ -462,9 +453,12 @@ export default function DadaAI({ session, lang = 'fr' }) {
     </div>
     {lastResult && <button className="agent-export" type="button" onClick={exportWord}>{t.download}</button>}
     <form className="chat-form agent-form" onSubmit={send}>
-      <input ref={picker} type="file" multiple accept=".zip,.pdf,.doc,.docx,.txt,.rtf,.csv,.jpg,.jpeg,.png,.webp,.gif,.bmp,.tif,.tiff,.mp4,.mov,.webm,.mp3,.wav,.m4a,application/zip,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/csv,image/*,audio/*,video/*" onChange={e=>{setFiles(old=>[...old,...Array.from(e.target.files || [])]);e.target.value='';}} />
-      <button className="agent-attach" type="button" onClick={()=>picker.current?.click()}>{t.attach} +</button>
-      <div className="agent-compose"><textarea value={prompt} onChange={e=>setPrompt(e.target.value)} placeholder={t.placeholder} rows={2}/><button className="send" disabled={busy || (!prompt.trim() && !files.length)}>{t.send} ↗</button></div>
+      <input className="agent-file-input" ref={picker} type="file" multiple accept=".zip,.pdf,.doc,.docx,.txt,.rtf,.csv,.jpg,.jpeg,.png,.webp,.gif,.bmp,.tif,.tiff,.mp4,.mov,.webm,.mp3,.wav,.m4a,application/zip,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/csv,image/*,audio/*,video/*" onChange={e=>{setFiles(old=>[...old,...Array.from(e.target.files || [])]);e.target.value='';}} />
+      <button className="agent-attach" type="button" aria-label={t.attach} title={t.attach} onClick={()=>picker.current?.click()}>+</button>
+      <div className="agent-compose">
+        <textarea value={prompt} onChange={e=>setPrompt(e.target.value)} placeholder={lang==='fr'?'Écrivez votre message à Dada AI…':'Message Dada AI…'} rows={1} />
+        <button className="send agent-send" type="submit" aria-label={t.send} title={t.send} disabled={busy || (!prompt.trim() && !files.length)}>↑</button>
+      </div>
     </form>
     {files.length > 0 && <div className="agent-pending">{files.map((f,i)=><span key={i}>{f} <button type="button" onClick={()=>setFiles(old=>old.filter((_,j)=>j!==i))}>×</button></span>)}</div>}
     {error && <p className="error">{error}</p>}
