@@ -39,33 +39,31 @@ export default function ActivityHistory({ session, lang='fr', onOpenConversation
     setLoading(false);
   },[session?.user?.id]);
   useEffect(()=>{load()},[load]);
-  useEffect(()=>{
-    let active=true;
+  const loadConversations = useCallback(async () => {
     setConversationsLoading(true);
     setConversationError('');
-    (async()=>{
-      if(!session?.access_token){setConversationsLoading(false);return;}
-      let lastError=null;
-      for(let attempt=0;attempt<3 && active;attempt++){
-        try{
-          const response=await fetch(conversationApi+'/api/conversations',{
-            headers:{Authorization:'Bearer '+session.access_token},cache:'no-store'
-          });
-          const data=await response.json().catch(()=>({}));
-          if(!response.ok) throw new Error(data.error||'Chargement impossible ('+response.status+').');
-          if(active){setConversations(data.conversations||[]);setConversationError('');}
-          lastError=null;
-          break;
-        }catch(error){
-          lastError=error;
-          if(attempt<2) await new Promise(resolve=>setTimeout(resolve,700*(attempt+1)));
-        }
+    if(!session?.access_token){setConversationsLoading(false);return;}
+    let lastError=null;
+    for(let attempt=0;attempt<3;attempt++){
+      try{
+        const response=await fetch(conversationApi+'/api/conversations',{
+          headers:{Authorization:'Bearer '+session.access_token},cache:'no-store'
+        });
+        const data=await response.json().catch(()=>({}));
+        if(!response.ok) throw new Error(data.error||'Chargement impossible ('+response.status+').');
+        setConversations(data.conversations||[]);
+        setConversationError('');
+        lastError=null;
+        break;
+      }catch(error){
+        lastError=error;
+        if(attempt<2) await new Promise(resolve=>setTimeout(resolve,700*(attempt+1)));
       }
-      if(active && lastError) setConversationError((lastError.message||'Impossible de charger les conversations.')+' Réessayez dans un instant.');
-      if(active) setConversationsLoading(false);
-    })();
-    return ()=>{active=false};
-  },[session?.access_token]);
+    }
+    if(lastError) setConversationError((lastError.message||'Impossible de charger les conversations.')+' Réessayez dans un instant.');
+    setConversationsLoading(false);
+  },[session?.access_token,conversationApi]);
+  useEffect(()=>{loadConversations()},[loadConversations]);
   async function clearHistory() {
     if (!window.confirm(fr ? 'Supprimer tout votre historique ? Cette action est irréversible.' : 'Delete your entire history? This cannot be undone.')) return;
     setDeleting(true);
@@ -75,7 +73,7 @@ export default function ActivityHistory({ session, lang='fr', onOpenConversation
   }
   const labels = {ai_request:fr?'Demande à Dada AI':'Dada AI request',ai_result:fr?'Réponse de Dada AI':'Dada AI result',file_upload:fr?'Fichier envoyé':'File uploaded',file_download:fr?'Fichier téléchargé':'File downloaded',file_delete:fr?'Fichier supprimé':'File deleted',subscription_request:fr?'Demande d’abonnement':'Subscription request',account_event:fr?'Compte':'Account',document_tool:fr?'Outil documentaire':'Document tool'};
   return <section id="history" className="history-panel">
-    <div className="history-head"><div><p className="eyebrow">DADA WORLD</p><h2>{fr?'Mon historique':'My history'}</h2><p>{fr?'Retrouvez vos activités récentes sur DADA WORLD.':'Review your recent activity on DADA WORLD.'}</p></div><button className="files-refresh" onClick={load}>{fr?'Actualiser':'Refresh'}</button></div>
+    <div className="history-head"><div><p className="eyebrow">DADA WORLD</p><h2>{fr?'Mon historique':'My history'}</h2><p>{fr?'Retrouvez vos activités récentes sur DADA WORLD.':'Review your recent activity on DADA WORLD.'}</p></div><button className="files-refresh" onClick={()=>{load();loadConversations();}}>{fr?'Actualiser':'Refresh'}</button></div>
     <div className="history-conversations">
       <h3>{fr?'Mes discussions avec Dada AI':'My Dada AI conversations'}</h3>
       {conversationsLoading?<p className="files-empty">{fr?'Chargement des discussions…':'Loading conversations…'}</p>:conversationError?<p className="error">{conversationError}</p>:!conversations.length?<p className="files-empty">{fr?'Aucune discussion sauvegardée pour le moment.':'No saved conversations yet.'}</p>:
