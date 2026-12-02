@@ -1,0 +1,13 @@
+name = "dada-world-api"
+main = "worker.js"
+compatibility_date = "2026-11-29"
+
+[[r2_buckets]]
+binding = "FILES_BUCKET"
+bucket_name = "dada-world-files"
+
+[vars]
+FRONTEND_ORIGIN = "https://dada-world.pages.dev"
+
+# Configure this value as a Worker variable in the Cloudflare dashboard:
+# SUPABASE_PUBLISHABLE_KEY
