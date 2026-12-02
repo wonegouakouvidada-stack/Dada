@@ -123,22 +123,17 @@ export default function DadaAI({ session, lang = 'fr', conversationToOpen = null
     (async () => {
       if (!session?.access_token) return;
       try {
-        const list = await fetch(conversationApi + '/api/conversations', { headers: { Authorization: 'Bearer ' + session.access_token } });
-        const data = await list.json();
-        const available = data.conversations || [];
-        if (!list.ok) return;
-        if (active) setConversationList(available);
-        if (conversationToOpen) return;
-        const latest = available[0];
-        if (!latest) return;
-        const response = await fetch(conversationApi + '/api/conversations/' + latest.id, { headers: { Authorization: 'Bearer ' + session.access_token } });
-        if (!response.ok) return;
-        const saved = await response.json();
-        if (active && Array.isArray(saved.messages)) { setConversationId(latest.id); setMessages(saved.messages); }
-      } catch (error) { console.warn('Impossible de charger les conversations R2:', error); }
+        const response = await fetch(conversationApi + '/api/conversations', {
+          headers: { Authorization: 'Bearer ' + session.access_token }
+        });
+        const data = await response.json().catch(() => ({}));
+        if (response.ok && active) setConversationList(data.conversations || []);
+      } catch (error) {
+        console.warn('Impossible de charger la liste des conversations:', error);
+      }
     })();
     return () => { active = false; };
-  }, [session?.access_token, conversationToOpen]);
+  }, [session?.access_token]);
   async function openConversation(id) {
     if (!id) return;
     try {
