@@ -340,9 +340,12 @@ export default function DadaAI({ session, lang = 'fr', conversationToOpen = null
           const scale = Math.min(targetW / width, targetH / height);
           width = Math.max(1, Math.round(width * scale)); height = Math.max(1, Math.round(height * scale));
         } else if (matches(lower, [/redimension/, /resize/, /rédui/, /redui/, /compress/, /compresser/])) {
+          // A resize request without explicit dimensions must still change the pixels.
+          // Reduce by 50%, while keeping very large images within a 1800px maximum side.
           const maxSide = 1800;
-          const scale = Math.min(1, maxSide / Math.max(width, height));
-          width = Math.round(width * scale); height = Math.round(height * scale);
+          const scale = Math.min(0.5, maxSide / Math.max(width, height));
+          width = Math.max(1, Math.round(width * scale));
+          height = Math.max(1, Math.round(height * scale));
         }
         const swap = rotation === 90 || rotation === 270;
         const canvas = document.createElement('canvas');
@@ -362,7 +365,8 @@ export default function DadaAI({ session, lang = 'fr', conversationToOpen = null
         const zipBlob = await imageArchive.generateAsync({ type: 'blob' });
         await saveResult(zipBlob, 'dada-images-modifiees.zip');
       }
-      const detail = dimensionMatch ? dimensionMatch[1] + '×' + dimensionMatch[2] : (matches(lower, [/compress/, /compresser/]) ? 'compression' : 'modification');
+      const didResize = matches(lower, [/redimension/, /resize/, /rédui/, /redui/, /compress/, /compresser/]);
+      const detail = dimensionMatch ? dimensionMatch[1] + '×' + dimensionMatch[2] : (didResize ? (lang === 'fr' ? 'redimensionnement à 50 %' : 'resized to 50%') : (matches(lower, [/compress/, /compresser/]) ? 'compression' : 'conversion de format'));
       return lang === 'fr' ? 'J’ai traité ' + images.length + ' image(s) : ' + detail + ', format ' + format.toUpperCase() + (rotation ? ', rotation ' + rotation + '°' : '') + '. Les fichiers sont prêts dans la conversation.' : 'Processed ' + images.length + ' image(s): ' + detail + ', ' + format.toUpperCase() + ' format' + (rotation ? ', rotated ' + rotation + '°' : '') + '. Files are ready in the conversation.';
     }
     if (wantsSummary && images.length) {
